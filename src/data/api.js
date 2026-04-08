@@ -1,6 +1,6 @@
-const BASE_URL = 'http://10.42.252.91:3000';
+const BASE_URL = 'http://10.208.132.91:3000';
 
-//Baseline URL for testing is: http://10.0.2.2:3000, kaya please lang. Real IP: http://10.42.252.91:3000
+//Baseline URL for testing is: http://10.0.2.2:3000, kaya please lang. Real IP: DEPENDS, tumingin sa ipconfig
 
 export const api = {
     login: async (email, password) => {
