@@ -1,10 +1,733 @@
-import React from 'react';
-import { View, Text } from 'react-native';
+import React, { useEffect, useState, useRef } from 'react';
+import {
+  View,
+  Text,
+  ScrollView,
+  StyleSheet,
+  SafeAreaView,
+  TouchableOpacity,
+  Modal,
+  Alert,
+  ActivityIndicator,
+} from 'react-native';
+import YoutubePlayer from 'react-native-youtube-iframe';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import NetInfo from '@react-native-community/netinfo';
+import { Ionicons } from '@expo/vector-icons';
+import { theme } from '../../components/theme';
+import { api } from '../../data/api';
 
-export default function MyProgramsScreen() {
+export default function MyProgramsScreen({ route }) {
+  const user = route.params?.user;
+  const [submissions, setSubmissions] = useState([]);
+  const [orientations, setOrientations] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedOrientation, setSelectedOrientation] = useState(null);
+  const [videoProgress, setVideoProgress] = useState(0);
+  const [videoDuration, setVideoDuration] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [hasCompleted, setHasCompleted] = useState(false);
+  const [hasAcknowledged, setHasAcknowledged] = useState(false);
+  const [isConnected, setIsConnected] = useState(true);
+  
+  const progressIntervalRef = useRef(null);
+
+  useEffect(() => {
+    fetchData();
+
+    const unsubscribe = NetInfo.addEventListener(state => {
+      setIsConnected(state.isConnected);
+    });
+
+    return () => {
+      unsubscribe();
+      if (progressIntervalRef.current) {
+        clearInterval(progressIntervalRef.current);
+      }
+    };
+  }, []);
+
+  const fetchData = async () => {
+    try {
+      const [submissionsData, orientationsData] = await Promise.all([
+        api.getSubmissions(user.token),
+        api.getOrientation(user.token),
+      ]);
+
+      const mySubmissions = submissionsData.filter((s) => s.person_id === user.id);
+      setSubmissions(mySubmissions);
+      setOrientations(orientationsData);
+    } catch (error) {
+      console.error('Error fetching data:', error);
+      if (isConnected) {
+        Alert.alert('Error', 'Could not load orientations');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getSubmissionStatus = (orientationId) => {
+    const submission = submissions.find((s) => s.orientation_id === orientationId);
+    return submission?.status || 'not_started';
+  };
+
+  const getSubmissionProgress = (orientationId) => {
+    const submission = submissions.find((s) => s.orientation_id === orientationId);
+    return submission?.video_progress || 0;
+  };
+
+  const extractYouTubeId = (url) => {
+    const regExp = /^.*((youtu.be\/)|(v\/)|(\/u\/\w\/)|(embed\/)|(watch\?))\??v?=?([^#&?]*).*/;
+    const match = url?.match(regExp);
+    return match && match[7].length === 11 ? match[7] : null;
+  };
+
+  const handleWatchVideo = async (orientation) => {
+    const status = getSubmissionStatus(orientation.id);
+    
+    if (status === 'approved') {
+      Alert.alert('Already Completed', 'You have already completed this orientation.');
+      return;
+    }
+
+    setSelectedOrientation(orientation);
+
+    const savedProgress = await loadProgress(orientation.id);
+    setVideoProgress(savedProgress);
+    setHasCompleted(savedProgress >= 95);
+    setHasAcknowledged(false);
+    setIsPlaying(true);
+  };
+
+  const loadProgress = async (orientationId) => {
+    try {
+      const key = `orientation_progress_${user.id}_${orientationId}`;
+      const saved = await AsyncStorage.getItem(key);
+      return saved ? parseFloat(saved) : 0;
+    } catch (error) {
+      console.error('Error loading progress:', error);
+      return 0;
+    }
+  };
+
+  const saveProgress = async (orientationId, progress) => {
+    try {
+      const key = `orientation_progress_${user.id}_${orientationId}`;
+      await AsyncStorage.setItem(key, progress.toString());
+    } catch (error) {
+      console.error('Error saving progress:', error);
+    }
+  };
+
+  const onStateChange = (state) => {
+    if (state === 'ended') {
+      setHasCompleted(true);
+      setVideoProgress(100);
+      saveProgress(selectedOrientation.id, 100);
+    }
+  };
+
+  const onProgress = (progress) => {
+    if (progress.duration > 0) {
+      const percent = (progress.currentTime / progress.duration) * 100;
+      setVideoProgress(percent);
+      setVideoDuration(progress.duration);
+
+      if (percent >= 95 && !hasCompleted) {
+        setHasCompleted(true);
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (selectedOrientation && isPlaying) {
+      progressIntervalRef.current = setInterval(() => {
+        if (videoProgress > 0) {
+          saveProgress(selectedOrientation.id, videoProgress);
+        }
+      }, 10000);
+
+      return () => {
+        if (progressIntervalRef.current) {
+          clearInterval(progressIntervalRef.current);
+        }
+      };
+    }
+  }, [selectedOrientation, isPlaying, videoProgress]);
+
+  const handleAcknowledge = async () => {
+    if (!hasCompleted) {
+      Alert.alert('Not Yet Complete', 'Please finish watching the video first.');
+      return;
+    }
+
+    if (!isConnected) {
+      Alert.alert(
+        'No Internet Connection',
+        'You need an internet connection to submit your completion. Your progress has been saved and you can submit when you are back online.'
+      );
+      return;
+    }
+
+    setHasAcknowledged(true);
+
+    try {
+      let submission = submissions.find(
+        (s) => s.orientation_id === selectedOrientation.id
+      );
+
+      if (submission) {
+        await api.completeOrientationSubmission(
+          submission.id,
+          { videoWatched: true, videoProgress: 100 },
+          user.token
+        );
+      } else {
+        await api.createOrientationSubmission(
+          {
+            personId: user.id,
+            orientationId: selectedOrientation.id,
+            videoWatched: true,
+            videoProgress: 100,
+            status: 'pending',
+          },
+          user.token
+        );
+      }
+
+      const key = `orientation_progress_${user.id}_${selectedOrientation.id}`;
+      await AsyncStorage.removeItem(key);
+
+      Alert.alert(
+        'Orientation Complete! 🎉',
+        'Your completion has been submitted for admin review. You will receive your QR code once approved.',
+        [
+          {
+            text: 'OK',
+            onPress: () => {
+              setSelectedOrientation(null);
+              setIsPlaying(false);
+              fetchData();
+            },
+          },
+        ]
+      );
+    } catch (error) {
+      console.error('Error submitting completion:', error);
+      Alert.alert('Error', 'Could not submit completion. Please try again.');
+      setHasAcknowledged(false);
+    }
+  };
+
+  const closeVideoModal = async () => {
+  
+    if (selectedOrientation && videoProgress > 0) {
+      await saveProgress(selectedOrientation.id, videoProgress);
+    }
+
+    Alert.alert(
+      'Exit Video?',
+      `Your progress (${Math.round(videoProgress)}%) has been saved. You can resume anytime.`,
+      [
+        { text: 'Continue Watching', style: 'cancel' },
+        {
+          text: 'Exit',
+          style: 'default',
+          onPress: () => {
+            setSelectedOrientation(null);
+            setIsPlaying(false);
+            setHasCompleted(false);
+            setHasAcknowledged(false);
+          },
+        },
+      ]
+    );
+  };
+
+  const getStatusColor = (status) => {
+    switch (status) {
+      case 'approved':
+        return theme.colors.green;
+      case 'pending':
+        return '#E4A000';
+      case 'rejected':
+        return theme.colors.red;
+      default:
+        return theme.colors.textMuted;
+    }
+  };
+
+  const getStatusIcon = (status) => {
+    switch (status) {
+      case 'approved':
+        return 'checkmark-circle';
+      case 'pending':
+        return 'time';
+      case 'rejected':
+        return 'close-circle';
+      default:
+        return 'play-circle-outline';
+    }
+  };
+
+  const getStatusText = (status) => {
+    switch (status) {
+      case 'approved':
+        return 'Completed';
+      case 'pending':
+        return 'Pending Review';
+      case 'rejected':
+        return 'Needs Revision';
+      default:
+        return 'Not Started';
+    }
+  };
+
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <View style={styles.header}>
+          <Text style={styles.headerTitle}>My Programs</Text>
+        </View>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={theme.colors.primary} />
+          <Text style={styles.loadingText}>Loading your orientations...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-      <Text>Hello? Yes Hello.</Text>
-    </View>
+    <SafeAreaView style={styles.safe}>
+
+      {!isConnected && (
+        <View style={styles.offlineBanner}>
+          <Ionicons name="cloud-offline" size={16} color={theme.colors.white} />
+          <Text style={styles.offlineText}>No Internet Connection</Text>
+        </View>
+      )}
+
+      <View style={styles.header}>
+        <Text style={styles.headerTitle}>My Programs</Text>
+        <Text style={styles.headerSub}>{orientations.length} Orientations Available</Text>
+      </View>
+
+      <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
+        {orientations.length === 0 ? (
+          <View style={styles.emptyContainer}>
+            <Ionicons name="school-outline" size={80} color={theme.colors.textMuted} />
+            <Text style={styles.emptyTitle}>No Orientations Yet</Text>
+            <Text style={styles.emptyText}>
+              You will be assigned orientations by the admin team.
+            </Text>
+          </View>
+        ) : (
+          orientations.map((orientation) => {
+            const status = getSubmissionStatus(orientation.id);
+            const progress = getSubmissionProgress(orientation.id);
+
+            return (
+              <View key={orientation.id} style={styles.orientationCard}>
+                <View style={styles.orientationHeader}>
+                  <View style={styles.orientationIcon}>
+                    <Ionicons name="play-circle" size={28} color={theme.colors.primary} />
+                  </View>
+                  <View style={styles.orientationInfo}>
+                    <Text style={styles.orientationName}>{orientation.name}</Text>
+                    <Text style={styles.orientationDesc} numberOfLines={2}>
+                      {orientation.description}
+                    </Text>
+                  </View>
+                </View>
+
+                {progress > 0 && progress < 100 && (
+                  <View style={styles.progressContainer}>
+                    <View style={styles.progressBar}>
+                      <View
+                        style={[styles.progressFill, { width: `${progress}%` }]}
+                      />
+                    </View>
+                    <Text style={styles.progressText}>{Math.round(progress)}% complete</Text>
+                  </View>
+                )}
+
+                <View style={styles.orientationFooter}>
+                  <View
+                    style={[
+                      styles.statusBadge,
+                      { backgroundColor: getStatusColor(status) + '20' },
+                    ]}
+                  >
+                    <Ionicons
+                      name={getStatusIcon(status)}
+                      size={16}
+                      color={getStatusColor(status)}
+                    />
+                    <Text style={[styles.statusText, { color: getStatusColor(status) }]}>
+                      {getStatusText(status)}
+                    </Text>
+                  </View>
+
+                  {status !== 'approved' && (
+                    <TouchableOpacity
+                      style={styles.watchButton}
+                      onPress={() => handleWatchVideo(orientation)}
+                    >
+                      <Ionicons name="play" size={16} color={theme.colors.white} />
+                      <Text style={styles.watchButtonText}>
+                        {progress > 0 ? 'Resume' : 'Watch'}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              </View>
+            );
+          })
+        )}
+      </ScrollView>
+
+      <Modal visible={!!selectedOrientation} animationType="slide" onRequestClose={closeVideoModal}>
+        <SafeAreaView style={styles.modalSafe}>
+          <View style={styles.modalHeader}>
+            <TouchableOpacity onPress={closeVideoModal} style={styles.closeButton}>
+              <Ionicons name="close" size={28} color={theme.colors.white} />
+            </TouchableOpacity>
+            <View style={styles.modalHeaderInfo}>
+              <Text style={styles.modalTitle}>{selectedOrientation?.name}</Text>
+              <Text style={styles.modalProgress}>
+                Progress: {Math.round(videoProgress)}%
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.videoContainer}>
+            {selectedOrientation && (
+              <YoutubePlayer
+                height={250}
+                play={isPlaying}
+                videoId={extractYouTubeId(selectedOrientation.video_url)}
+                onChangeState={onStateChange}
+                initialPlayerParams={{
+                  start: (videoProgress / 100) * videoDuration,
+                }}
+                onProgress={onProgress}
+              />
+            )}
+          </View>
+
+          <ScrollView style={styles.modalBody}>
+            <View style={styles.infoCard}>
+              <Ionicons name="information-circle" size={24} color={theme.colors.primary} />
+              <Text style={styles.infoText}>
+                Watch the entire video and click "I Acknowledge" below to complete this orientation.
+              </Text>
+            </View>
+
+            <View style={styles.progressIndicator}>
+              <View style={styles.progressBarLarge}>
+                <View
+                  style={[styles.progressFillLarge, { width: `${videoProgress}%` }]}
+                />
+              </View>
+              <Text style={styles.progressTextLarge}>
+                {Math.round(videoProgress)}% Complete
+              </Text>
+            </View>
+
+            <TouchableOpacity
+              style={[
+                styles.acknowledgeButton,
+                !hasCompleted && styles.acknowledgeButtonDisabled,
+              ]}
+              onPress={handleAcknowledge}
+              disabled={!hasCompleted || hasAcknowledged}
+            >
+              {hasAcknowledged ? (
+                <ActivityIndicator color={theme.colors.white} />
+              ) : (
+                <>
+                  <Ionicons
+                    name={hasCompleted ? 'checkmark-circle' : 'lock-closed'}
+                    size={20}
+                    color={theme.colors.white}
+                  />
+                  <Text style={styles.acknowledgeButtonText}>
+                    {hasCompleted
+                      ? 'I acknowledge and understand everything in this video'
+                      : 'Complete the video to acknowledge'}
+                  </Text>
+                </>
+              )}
+            </TouchableOpacity>
+
+            {!hasCompleted && (
+              <Text style={styles.helperText}>
+                Button will be enabled once you finish watching the video
+              </Text>
+            )}
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
+    </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  safe: {
+    flex: 1,
+    backgroundColor: theme.colors.background,
+  },
+  offlineBanner: {
+    backgroundColor: '#FF6B35',
+    paddingVertical: 8,
+    paddingHorizontal: theme.spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  offlineText: {
+    color: theme.colors.white,
+    fontSize: theme.fontSize.small,
+    fontWeight: '600',
+  },
+  header: {
+    backgroundColor: theme.colors.primary,
+    paddingHorizontal: theme.spacing.lg,
+    paddingTop: theme.spacing.lg,
+    paddingBottom: theme.spacing.md,
+  },
+  headerTitle: {
+    fontSize: theme.fontSize.heading,
+    fontWeight: '700',
+    color: theme.colors.white,
+  },
+  headerSub: {
+    fontSize: theme.fontSize.small,
+    color: '#B5D4F4',
+    marginTop: 2,
+  },
+  body: {
+    flex: 1,
+    padding: theme.spacing.md,
+  },
+  loadingContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: theme.spacing.md,
+  },
+  loadingText: {
+    fontSize: theme.fontSize.body,
+    color: theme.colors.textMuted,
+  },
+  emptyContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: theme.spacing.xl,
+    marginTop: 60,
+  },
+  emptyTitle: {
+    fontSize: theme.fontSize.title,
+    fontWeight: '700',
+    color: theme.colors.textDark,
+    marginTop: theme.spacing.md,
+    marginBottom: theme.spacing.xs,
+  },
+  emptyText: {
+    fontSize: theme.fontSize.body,
+    color: theme.colors.textMuted,
+    textAlign: 'center',
+    lineHeight: 22,
+  },
+  orientationCard: {
+    backgroundColor: theme.colors.white,
+    borderRadius: theme.radius.lg,
+    padding: theme.spacing.md,
+    marginBottom: theme.spacing.md,
+    borderWidth: 0.5,
+    borderColor: theme.colors.border,
+  },
+  orientationHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.md,
+    marginBottom: theme.spacing.md,
+  },
+  orientationIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: theme.radius.sm,
+    backgroundColor: theme.colors.lightBlue,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  orientationInfo: {
+    flex: 1,
+  },
+  orientationName: {
+    fontSize: theme.fontSize.subtitle,
+    fontWeight: '700',
+    color: theme.colors.textDark,
+    marginBottom: 4,
+  },
+  orientationDesc: {
+    fontSize: theme.fontSize.small,
+    color: theme.colors.textMuted,
+    lineHeight: 18,
+  },
+  progressContainer: {
+    marginBottom: theme.spacing.md,
+  },
+  progressBar: {
+    height: 6,
+    backgroundColor: theme.colors.background,
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    backgroundColor: theme.colors.primary,
+    borderRadius: 3,
+  },
+  progressText: {
+    fontSize: theme.fontSize.small,
+    color: theme.colors.textMuted,
+    marginTop: 4,
+  },
+  orientationFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  statusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: theme.spacing.sm,
+    paddingVertical: 6,
+    borderRadius: theme.radius.sm,
+  },
+  statusText: {
+    fontSize: theme.fontSize.small,
+    fontWeight: '600',
+  },
+  watchButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: theme.colors.primary,
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: 8,
+    borderRadius: theme.radius.sm,
+  },
+  watchButtonText: {
+    fontSize: theme.fontSize.body,
+    fontWeight: '700',
+    color: theme.colors.white,
+  },
+  modalSafe: {
+    flex: 1,
+    backgroundColor: theme.colors.background,
+  },
+  modalHeader: {
+    backgroundColor: theme.colors.primary,
+    paddingHorizontal: theme.spacing.lg,
+    paddingTop: theme.spacing.lg,
+    paddingBottom: theme.spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.md,
+  },
+  closeButton: {
+    padding: 4,
+  },
+  modalHeaderInfo: {
+    flex: 1,
+  },
+  modalTitle: {
+    fontSize: theme.fontSize.subtitle,
+    fontWeight: '700',
+    color: theme.colors.white,
+  },
+  modalProgress: {
+    fontSize: theme.fontSize.small,
+    color: '#B5D4F4',
+    marginTop: 2,
+  },
+  videoContainer: {
+    backgroundColor: '#000',
+  },
+  modalBody: {
+    flex: 1,
+    padding: theme.spacing.md,
+  },
+  infoCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: theme.spacing.md,
+    backgroundColor: theme.colors.lightBlue,
+    padding: theme.spacing.md,
+    borderRadius: theme.radius.md,
+    marginBottom: theme.spacing.lg,
+  },
+  infoText: {
+    flex: 1,
+    fontSize: theme.fontSize.body,
+    color: theme.colors.primary,
+    lineHeight: 20,
+  },
+  progressIndicator: {
+    backgroundColor: theme.colors.white,
+    padding: theme.spacing.lg,
+    borderRadius: theme.radius.md,
+    borderWidth: 0.5,
+    borderColor: theme.colors.border,
+    marginBottom: theme.spacing.lg,
+  },
+  progressBarLarge: {
+    height: 12,
+    backgroundColor: theme.colors.background,
+    borderRadius: 6,
+    overflow: 'hidden',
+    marginBottom: theme.spacing.sm,
+  },
+  progressFillLarge: {
+    height: '100%',
+    backgroundColor: theme.colors.green,
+    borderRadius: 6,
+  },
+  progressTextLarge: {
+    fontSize: theme.fontSize.subtitle,
+    fontWeight: '700',
+    color: theme.colors.textDark,
+    textAlign: 'center',
+  },
+  acknowledgeButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: theme.spacing.sm,
+    backgroundColor: theme.colors.green,
+    padding: theme.spacing.lg,
+    borderRadius: theme.radius.md,
+    marginBottom: theme.spacing.sm,
+  },
+  acknowledgeButtonDisabled: {
+    backgroundColor: theme.colors.textMuted,
+  },
+  acknowledgeButtonText: {
+    flex: 1,
+    fontSize: theme.fontSize.body,
+    fontWeight: '700',
+    color: theme.colors.white,
+    textAlign: 'center',
+  },
+  helperText: {
+    fontSize: theme.fontSize.small,
+    color: theme.colors.textMuted,
+    textAlign: 'center',
+    fontStyle: 'italic',
+  },
+});

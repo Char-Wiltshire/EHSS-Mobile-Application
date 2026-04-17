@@ -12,10 +12,26 @@ const Tab = createBottomTabNavigator();
 export default function GuardNavigator({ user, onLogout }) {
   return (
     <Tab.Navigator>
-      <Tab.Screen name="Scan"          component={ScanScreen} />
-      <Tab.Screen name="Search"        component={SearchScreen} />
-      <Tab.Screen name="Logs"          component={GuardLogsScreen} />
-      <Tab.Screen name="Announcements" component={AnnouncementsScreen} />
+      <Tab.Screen
+        name="Scan"
+        component={ScanScreen}
+        initialParams={{ user, token: user.token }}
+      />
+      <Tab.Screen
+        name="Search"
+        component={SearchScreen}
+        initialParams={{ user, token: user.token }}
+      />
+      <Tab.Screen
+        name="Logs"
+        component={GuardLogsScreen}
+        initialParams={{ user, token: user.token }}
+      />
+      <Tab.Screen
+        name="Announcements"
+        component={AnnouncementsScreen}
+        initialParams={{ user, token: user.token }}
+      />
       <Tab.Screen name="Account">
         {() => <AccountScreen user={user} onLogout={onLogout} />}
       </Tab.Screen>

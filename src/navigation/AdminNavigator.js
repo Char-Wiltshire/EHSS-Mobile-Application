@@ -8,6 +8,7 @@ import PeopleScreen from '../screens/admin/PeopleScreen';
 import BatchesScreen from '../screens/admin/BatchesScreen';
 import EntryLogsScreen from '../screens/admin/EntryLogsScreen';
 import AnnouncementsScreen from '../screens/admin/AnnouncementsScreen';
+import SubmissionsScreen from '../screens/admin/SubmissionsScreen';
 import AccountScreen from '../screens/shared/AccountScreen';
 
 const Tab = createBottomTabNavigator();
@@ -67,6 +68,12 @@ export default function AdminNavigator ({ user, onLogout }) {
         name="Announcements"
         component={AnnouncementsScreen}
         initialParams={{user, token:user.token}}
+      />
+      <Tab.Screen
+        name="Submissions"
+        component={SubmissionsScreen}
+        initialParams={{user, token:user.token}}
+        options={{ tabBarButton: () => null }}
       />
       <Tab.Screen name = "Account">
         {() => <AccountScreen user = {user} onLogout={onLogout} />}
