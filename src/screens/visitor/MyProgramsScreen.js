@@ -1,3 +1,9 @@
+// ============================================================
+// src/screens/visitor/MyProgramsScreen.js
+// BUG FIX: All person_id comparisons now use user.person_id
+// (integer from people table), not user.id (UUID from app_users).
+// ============================================================
+
 import React, { useEffect, useState, useRef } from 'react';
 import {
   View,
@@ -19,31 +25,30 @@ import { api } from '../../data/api';
 
 export default function MyProgramsScreen({ route }) {
   const user = route.params?.user;
-  const [submissions, setSubmissions] = useState([]);
-  const [orientations, setOrientations] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedOrientation, setSelectedOrientation] = useState(null);
-  const [videoProgress, setVideoProgress] = useState(0);
-  const [videoDuration, setVideoDuration] = useState(0);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [hasCompleted, setHasCompleted] = useState(false);
-  const [hasAcknowledged, setHasAcknowledged] = useState(false);
-  const [isConnected, setIsConnected] = useState(true);
-  
+
+  const [submissions,          setSubmissions]          = useState([]);
+  const [orientations,         setOrientations]         = useState([]);
+  const [loading,              setLoading]              = useState(true);
+  const [selectedOrientation,  setSelectedOrientation]  = useState(null);
+  const [videoProgress,        setVideoProgress]        = useState(0);
+  const [videoDuration,        setVideoDuration]        = useState(0);
+  const [isPlaying,            setIsPlaying]            = useState(false);
+  const [hasCompleted,         setHasCompleted]         = useState(false);
+  const [hasAcknowledged,      setHasAcknowledged]      = useState(false);
+  const [isConnected,          setIsConnected]          = useState(true);
+
   const progressIntervalRef = useRef(null);
 
   useEffect(() => {
     fetchData();
 
-    const unsubscribe = NetInfo.addEventListener(state => {
+    const unsubscribe = NetInfo.addEventListener((state) => {
       setIsConnected(state.isConnected);
     });
 
     return () => {
       unsubscribe();
-      if (progressIntervalRef.current) {
-        clearInterval(progressIntervalRef.current);
-      }
+      if (progressIntervalRef.current) clearInterval(progressIntervalRef.current);
     };
   }, []);
 
@@ -54,14 +59,15 @@ export default function MyProgramsScreen({ route }) {
         api.getOrientation(user.token),
       ]);
 
-      const mySubmissions = submissionsData.filter((s) => s.person_id === user.id);
+      // ── FIX: filter by person_id (integer), NOT user.id (UUID) ──
+      const mySubmissions = submissionsData.filter(
+        (s) => s.person_id === user.person_id
+      );
       setSubmissions(mySubmissions);
       setOrientations(orientationsData);
     } catch (error) {
       console.error('Error fetching data:', error);
-      if (isConnected) {
-        Alert.alert('Error', 'Could not load orientations');
-      }
+      if (isConnected) Alert.alert('Error', 'Could not load orientations');
     } finally {
       setLoading(false);
     }
@@ -85,14 +91,13 @@ export default function MyProgramsScreen({ route }) {
 
   const handleWatchVideo = async (orientation) => {
     const status = getSubmissionStatus(orientation.id);
-    
+
     if (status === 'approved') {
       Alert.alert('Already Completed', 'You have already completed this orientation.');
       return;
     }
 
     setSelectedOrientation(orientation);
-
     const savedProgress = await loadProgress(orientation.id);
     setVideoProgress(savedProgress);
     setHasCompleted(savedProgress >= 95);
@@ -102,7 +107,7 @@ export default function MyProgramsScreen({ route }) {
 
   const loadProgress = async (orientationId) => {
     try {
-      const key = `orientation_progress_${user.id}_${orientationId}`;
+      const key = `orientation_progress_${user.person_id}_${orientationId}`;
       const saved = await AsyncStorage.getItem(key);
       return saved ? parseFloat(saved) : 0;
     } catch (error) {
@@ -113,7 +118,7 @@ export default function MyProgramsScreen({ route }) {
 
   const saveProgress = async (orientationId, progress) => {
     try {
-      const key = `orientation_progress_${user.id}_${orientationId}`;
+      const key = `orientation_progress_${user.person_id}_${orientationId}`;
       await AsyncStorage.setItem(key, progress.toString());
     } catch (error) {
       console.error('Error saving progress:', error);
@@ -133,25 +138,17 @@ export default function MyProgramsScreen({ route }) {
       const percent = (progress.currentTime / progress.duration) * 100;
       setVideoProgress(percent);
       setVideoDuration(progress.duration);
-
-      if (percent >= 95 && !hasCompleted) {
-        setHasCompleted(true);
-      }
+      if (percent >= 95 && !hasCompleted) setHasCompleted(true);
     }
   };
 
   useEffect(() => {
     if (selectedOrientation && isPlaying) {
       progressIntervalRef.current = setInterval(() => {
-        if (videoProgress > 0) {
-          saveProgress(selectedOrientation.id, videoProgress);
-        }
+        if (videoProgress > 0) saveProgress(selectedOrientation.id, videoProgress);
       }, 10000);
-
       return () => {
-        if (progressIntervalRef.current) {
-          clearInterval(progressIntervalRef.current);
-        }
+        if (progressIntervalRef.current) clearInterval(progressIntervalRef.current);
       };
     }
   }, [selectedOrientation, isPlaying, videoProgress]);
@@ -165,7 +162,7 @@ export default function MyProgramsScreen({ route }) {
     if (!isConnected) {
       Alert.alert(
         'No Internet Connection',
-        'You need an internet connection to submit your completion. Your progress has been saved and you can submit when you are back online.'
+        'You need an internet connection to submit your completion. Your progress has been saved.'
       );
       return;
     }
@@ -173,45 +170,46 @@ export default function MyProgramsScreen({ route }) {
     setHasAcknowledged(true);
 
     try {
-      let submission = submissions.find(
-        (s) => s.orientation_id === selectedOrientation.id
+      // ── FIX: match by both orientation_id AND person_id ──
+      const existingSubmission = submissions.find(
+        (s) => s.orientation_id === selectedOrientation.id && s.person_id === user.person_id
       );
 
-      if (submission) {
+      if (existingSubmission) {
         await api.completeOrientationSubmission(
-          submission.id,
+          existingSubmission.id,
           { videoWatched: true, videoProgress: 100 },
           user.token
         );
       } else {
+        // ── FIX: use person_id (integer), NOT user.id (UUID) ──
         await api.createOrientationSubmission(
           {
-            personId: user.id,
+            personId:      user.person_id,
             orientationId: selectedOrientation.id,
-            videoWatched: true,
+            videoWatched:  true,
             videoProgress: 100,
-            status: 'pending',
+            status:        'pending',
           },
           user.token
         );
       }
 
-      const key = `orientation_progress_${user.id}_${selectedOrientation.id}`;
+      // Clear saved local progress
+      const key = `orientation_progress_${user.person_id}_${selectedOrientation.id}`;
       await AsyncStorage.removeItem(key);
 
       Alert.alert(
         'Orientation Complete! 🎉',
         'Your completion has been submitted for admin review. You will receive your QR code once approved.',
-        [
-          {
-            text: 'OK',
-            onPress: () => {
-              setSelectedOrientation(null);
-              setIsPlaying(false);
-              fetchData();
-            },
+        [{
+          text: 'OK',
+          onPress: () => {
+            setSelectedOrientation(null);
+            setIsPlaying(false);
+            fetchData();
           },
-        ]
+        }]
       );
     } catch (error) {
       console.error('Error submitting completion:', error);
@@ -221,7 +219,6 @@ export default function MyProgramsScreen({ route }) {
   };
 
   const closeVideoModal = async () => {
-  
     if (selectedOrientation && videoProgress > 0) {
       await saveProgress(selectedOrientation.id, videoProgress);
     }
@@ -233,7 +230,6 @@ export default function MyProgramsScreen({ route }) {
         { text: 'Continue Watching', style: 'cancel' },
         {
           text: 'Exit',
-          style: 'default',
           onPress: () => {
             setSelectedOrientation(null);
             setIsPlaying(false);
@@ -247,40 +243,28 @@ export default function MyProgramsScreen({ route }) {
 
   const getStatusColor = (status) => {
     switch (status) {
-      case 'approved':
-        return theme.colors.green;
-      case 'pending':
-        return '#E4A000';
-      case 'rejected':
-        return theme.colors.red;
-      default:
-        return theme.colors.textMuted;
+      case 'approved': return theme.colors.green;
+      case 'pending':  return '#E4A000';
+      case 'rejected': return theme.colors.red;
+      default:         return theme.colors.textMuted;
     }
   };
 
   const getStatusIcon = (status) => {
     switch (status) {
-      case 'approved':
-        return 'checkmark-circle';
-      case 'pending':
-        return 'time';
-      case 'rejected':
-        return 'close-circle';
-      default:
-        return 'play-circle-outline';
+      case 'approved': return 'checkmark-circle';
+      case 'pending':  return 'time';
+      case 'rejected': return 'close-circle';
+      default:         return 'play-circle-outline';
     }
   };
 
   const getStatusText = (status) => {
     switch (status) {
-      case 'approved':
-        return 'Completed';
-      case 'pending':
-        return 'Pending Review';
-      case 'rejected':
-        return 'Needs Revision';
-      default:
-        return 'Not Started';
+      case 'approved': return 'Completed';
+      case 'pending':  return 'Pending Review';
+      case 'rejected': return 'Needs Revision';
+      default:         return 'Not Started';
     }
   };
 
@@ -300,7 +284,6 @@ export default function MyProgramsScreen({ route }) {
 
   return (
     <SafeAreaView style={styles.safe}>
-
       {!isConnected && (
         <View style={styles.offlineBanner}>
           <Ionicons name="cloud-offline" size={16} color={theme.colors.white} />
@@ -324,7 +307,7 @@ export default function MyProgramsScreen({ route }) {
           </View>
         ) : (
           orientations.map((orientation) => {
-            const status = getSubmissionStatus(orientation.id);
+            const status   = getSubmissionStatus(orientation.id);
             const progress = getSubmissionProgress(orientation.id);
 
             return (
@@ -344,9 +327,7 @@ export default function MyProgramsScreen({ route }) {
                 {progress > 0 && progress < 100 && (
                   <View style={styles.progressContainer}>
                     <View style={styles.progressBar}>
-                      <View
-                        style={[styles.progressFill, { width: `${progress}%` }]}
-                      />
+                      <View style={[styles.progressFill, { width: `${progress}%` }]} />
                     </View>
                     <Text style={styles.progressText}>{Math.round(progress)}% complete</Text>
                   </View>
@@ -354,16 +335,9 @@ export default function MyProgramsScreen({ route }) {
 
                 <View style={styles.orientationFooter}>
                   <View
-                    style={[
-                      styles.statusBadge,
-                      { backgroundColor: getStatusColor(status) + '20' },
-                    ]}
+                    style={[styles.statusBadge, { backgroundColor: getStatusColor(status) + '20' }]}
                   >
-                    <Ionicons
-                      name={getStatusIcon(status)}
-                      size={16}
-                      color={getStatusColor(status)}
-                    />
+                    <Ionicons name={getStatusIcon(status)} size={16} color={getStatusColor(status)} />
                     <Text style={[styles.statusText, { color: getStatusColor(status) }]}>
                       {getStatusText(status)}
                     </Text>
@@ -387,7 +361,12 @@ export default function MyProgramsScreen({ route }) {
         )}
       </ScrollView>
 
-      <Modal visible={!!selectedOrientation} animationType="slide" onRequestClose={closeVideoModal}>
+      {/* Video Modal */}
+      <Modal
+        visible={!!selectedOrientation}
+        animationType="slide"
+        onRequestClose={closeVideoModal}
+      >
         <SafeAreaView style={styles.modalSafe}>
           <View style={styles.modalHeader}>
             <TouchableOpacity onPress={closeVideoModal} style={styles.closeButton}>
@@ -409,7 +388,7 @@ export default function MyProgramsScreen({ route }) {
                 videoId={extractYouTubeId(selectedOrientation.video_url)}
                 onChangeState={onStateChange}
                 initialPlayerParams={{
-                  start: (videoProgress / 100) * videoDuration,
+                  start: Math.floor((videoProgress / 100) * videoDuration),
                 }}
                 onProgress={onProgress}
               />
@@ -426,9 +405,7 @@ export default function MyProgramsScreen({ route }) {
 
             <View style={styles.progressIndicator}>
               <View style={styles.progressBarLarge}>
-                <View
-                  style={[styles.progressFillLarge, { width: `${videoProgress}%` }]}
-                />
+                <View style={[styles.progressFillLarge, { width: `${videoProgress}%` }]} />
               </View>
               <Text style={styles.progressTextLarge}>
                 {Math.round(videoProgress)}% Complete

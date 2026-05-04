@@ -218,7 +218,7 @@ export default function PeopleScreen({ route }) {
               selectedFilter === 'visitor' && styles.filterTextActive,
             ]}
           >
-            Visitors ({people.filter((p) => p.type === 'visitor').length})
+            Visitors ({people.filter((p) =>  p.type === 'visitor').length})
           </Text>
         </TouchableOpacity>
       </View>

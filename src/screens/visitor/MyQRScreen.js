@@ -1,3 +1,10 @@
+// ============================================================
+// src/screens/visitor/MyQRScreen.js
+// Shows the visitor's approved QR codes.
+// When no QR codes exist yet, displays step-by-step instructions
+// on how to obtain one.
+// ============================================================
+
 import React, { useEffect, useState } from 'react';
 import {
   View,
@@ -14,7 +21,35 @@ import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../../components/theme';
 import { api } from '../../data/api';
 
-export default function MyQRScreen ({ route }) {
+// ── How-to-get-a-QR-code steps ───────────────────────────────
+// Edit the text here whenever the process changes.
+// Add / remove objects freely; the UI will adjust automatically.
+const HOW_TO_STEPS = [
+  {
+    icon:  'person-add-outline',
+    title: 'Create Your Account',
+    body:  'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Register using your email address and set a secure password to get started.',
+  },
+  {
+    icon:  'school-outline',
+    title: 'Complete Your Orientation',
+    body:  'Lorem ipsum dolor sit amet. Navigate to "My Programs," select the assigned orientation, and watch the entire safety video without skipping.',
+  },
+  {
+    icon:  'checkmark-done-outline',
+    title: 'Acknowledge & Submit',
+    body:  'Lorem ipsum consectetur adipiscing. Once the video is finished, tap the "I Acknowledge" button to submit your completion for admin review.',
+  },
+  {
+    icon:  'qr-code-outline',
+    title: 'Receive Your QR Code',
+    body:  'Lorem ipsum sit amet elit. After the admin approves your submission, your QR code will appear here. Present it to the security guard at the plant entrance.',
+  },
+];
+
+// ── Component ─────────────────────────────────────────────────
+
+export default function MyQRScreen({ route }) {
   const user = route.params?.user;
   const [qrCodes, setQRCodes] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -28,7 +63,9 @@ export default function MyQRScreen ({ route }) {
     try {
       const submissions = await api.getSubmissions(user.token);
       const approved = submissions.filter(
-        (s) => s.status === 'approved' && s.person_id === user.id
+        // person_id is an integer from the people table.
+        // user.person_id is set at login from the people row matched by email.
+        (s) => s.status === 'approved' && s.person_id === user.person_id
       );
       setQRCodes(approved);
       if (approved.length > 0) {
@@ -44,44 +81,89 @@ export default function MyQRScreen ({ route }) {
 
   const getQRData = (submission) => {
     return JSON.stringify({
-      personId: submission.person_id,
+      personId:      submission.person_id,
       orientationId: submission.orientation_id,
-      approvedAt: submission.reviewed_at,
-      submissionId: submission.id,
+      approvedAt:    submission.reviewed_at,
+      submissionId:  submission.id,
     });
   };
 
-  if(loading) {
+  // ── Loading ────────────────────────────────────────────────
+  if (loading) {
     return (
       <SafeAreaView style={styles.safe}>
         <View style={styles.header}>
           <Text style={styles.headerTitle}>My QR Code</Text>
         </View>
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" colors={theme.colors.primary} />
+          <ActivityIndicator size="large" color={theme.colors.primary} />
           <Text style={styles.loadingText}>Loading QR Code...</Text>
         </View>
       </SafeAreaView>
     );
   }
 
+  // ── Empty State: How-to instructions ──────────────────────
   if (qrCodes.length === 0) {
     return (
       <SafeAreaView style={styles.safe}>
         <View style={styles.header}>
           <Text style={styles.headerTitle}>My QR Code</Text>
         </View>
-        <View style={styles.emptyContainer}>
-          <Ionicons name="qr-code-outline" size={80} color={theme.colors.textMuted} />
-          <Text style={styles.emptyTitle}>No QR Codes Yet</Text>
-          <Text style={styles.emptyText}>
-            Complete your orientations to receive your QR Code
-          </Text>
-        </View>
+
+        <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
+          {/* Hero */}
+          <View style={styles.emptyHero}>
+            <View style={styles.emptyIconContainer}>
+              <Ionicons name="qr-code-outline" size={56} color={theme.colors.primary} />
+            </View>
+            <Text style={styles.emptyTitle}>No QR Code Yet</Text>
+            <Text style={styles.emptySubtitle}>
+              Follow the steps below to receive your plant entry QR code.
+            </Text>
+          </View>
+
+          {/* Steps */}
+          <View style={styles.stepsContainer}>
+            {HOW_TO_STEPS.map((step, index) => (
+              <View key={index} style={styles.stepCard}>
+                {/* Step number + connector line */}
+                <View style={styles.stepLeft}>
+                  <View style={styles.stepNumberBadge}>
+                    <Text style={styles.stepNumber}>{index + 1}</Text>
+                  </View>
+                  {index < HOW_TO_STEPS.length - 1 && (
+                    <View style={styles.stepConnector} />
+                  )}
+                </View>
+
+                {/* Step content */}
+                <View style={styles.stepContent}>
+                  <View style={styles.stepIconRow}>
+                    <View style={styles.stepIconBadge}>
+                      <Ionicons name={step.icon} size={20} color={theme.colors.primary} />
+                    </View>
+                    <Text style={styles.stepTitle}>{step.title}</Text>
+                  </View>
+                  <Text style={styles.stepBody}>{step.body}</Text>
+                </View>
+              </View>
+            ))}
+          </View>
+
+          {/* Info box */}
+          <View style={styles.infoBox}>
+            <Ionicons name="information-circle-outline" size={20} color={theme.colors.primary} />
+            <Text style={styles.infoText}>
+              QR codes are valid for one year from the date of approval and are tied to a specific orientation program.
+            </Text>
+          </View>
+        </ScrollView>
       </SafeAreaView>
     );
   }
 
+  // ── QR Code Display ────────────────────────────────────────
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.header}>
@@ -127,9 +209,10 @@ export default function MyQRScreen ({ route }) {
           </View>
         </View>
 
+        {/* List of all QR codes (when more than one) */}
         {qrCodes.length > 1 && (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>All my QR Code ({QRCode.length})</Text>
+            <Text style={styles.sectionTitle}>All My QR Codes ({qrCodes.length})</Text>
             {qrCodes.map((qr) => (
               <TouchableOpacity
                 key={qr.id}
@@ -157,6 +240,7 @@ export default function MyQRScreen ({ route }) {
                     Approved {new Date(qr.reviewed_at).toLocaleDateString()}
                   </Text>
                 </View>
+
                 {selectedQR?.id === qr.id && (
                   <Ionicons name="checkmark-circle" size={20} color={theme.colors.primary} />
                 )}
@@ -169,7 +253,7 @@ export default function MyQRScreen ({ route }) {
   );
 }
 
-const styles= StyleSheet.create({
+const styles = StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: theme.colors.background,
@@ -204,25 +288,120 @@ const styles= StyleSheet.create({
     fontSize: theme.fontSize.body,
     color: theme.colors.textMuted,
   },
-  emptyContainer: {
-    flex: 1,
+
+  // ── Empty / How-to ────────────────────────────────────────
+  emptyHero: {
+    alignItems: 'center',
+    paddingVertical: theme.spacing.xl,
+  },
+  emptyIconContainer: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    backgroundColor: theme.colors.lightBlue,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: theme.spacing.xl,
+    marginBottom: theme.spacing.md,
   },
   emptyTitle: {
     fontSize: theme.fontSize.title,
     fontWeight: '700',
     color: theme.colors.textDark,
-    marginTop: theme.spacing.md,
     marginBottom: theme.spacing.xs,
   },
-  emptyText: {
+  emptySubtitle: {
     fontSize: theme.fontSize.body,
     color: theme.colors.textMuted,
     textAlign: 'center',
     lineHeight: 22,
+    paddingHorizontal: theme.spacing.md,
   },
+
+  stepsContainer: {
+    marginBottom: theme.spacing.md,
+  },
+  stepCard: {
+    flexDirection: 'row',
+    gap: theme.spacing.md,
+    marginBottom: 0,  // connector handles spacing
+  },
+  stepLeft: {
+    alignItems: 'center',
+    width: 36,
+  },
+  stepNumberBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: theme.colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 1,
+  },
+  stepNumber: {
+    color: theme.colors.white,
+    fontSize: theme.fontSize.body,
+    fontWeight: '700',
+  },
+  stepConnector: {
+    width: 2,
+    flex: 1,
+    backgroundColor: theme.colors.border,
+    marginVertical: 4,
+    minHeight: 24,
+  },
+  stepContent: {
+    flex: 1,
+    backgroundColor: theme.colors.white,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+    marginBottom: theme.spacing.sm,
+    borderWidth: 0.5,
+    borderColor: theme.colors.border,
+  },
+  stepIconRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    marginBottom: theme.spacing.xs,
+  },
+  stepIconBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: theme.radius.sm,
+    backgroundColor: theme.colors.lightBlue,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepTitle: {
+    fontSize: theme.fontSize.body,
+    fontWeight: '700',
+    color: theme.colors.textDark,
+    flex: 1,
+  },
+  stepBody: {
+    fontSize: theme.fontSize.small,
+    color: theme.colors.textMuted,
+    lineHeight: 18,
+  },
+
+  infoBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: theme.spacing.sm,
+    backgroundColor: theme.colors.lightBlue,
+    padding: theme.spacing.md,
+    borderRadius: theme.radius.md,
+    marginBottom: theme.spacing.xl,
+  },
+  infoText: {
+    flex: 1,
+    fontSize: theme.fontSize.small,
+    color: theme.colors.primary,
+    lineHeight: 18,
+  },
+
+  // ── QR Display ───────────────────────────────────────────
   qrCard: {
     backgroundColor: theme.colors.white,
     borderRadius: theme.radius.lg,
@@ -243,14 +422,14 @@ const styles= StyleSheet.create({
     marginBottom: theme.spacing.sm,
   },
   qrLabel: {
-    fontSize: theme.fontSize.subtitle,
+    fontSize: theme.fontSize.small,
     color: theme.colors.textMuted,
     marginBottom: 4,
   },
   qrValue: {
     fontSize: theme.fontSize.subtitle,
     fontWeight: '600',
-    colors: theme.colors.textDark,
+    color: theme.colors.textDark,
   },
   divider: {
     height: 1,

@@ -1,3 +1,9 @@
+// ============================================================
+// src/screens/shared/AccountScreen.js
+// BUG FIX: Completed orientations now filtered by user.person_id
+// (integer from people table), not user.id (UUID from app_users).
+// ============================================================
+
 import React, { useEffect, useState } from 'react';
 import {
   View,
@@ -25,7 +31,8 @@ export default function AccountScreen({ user, onLogout }) {
     try {
       const submissions = await api.getSubmissions(user.token);
       const completed = submissions.filter(
-        (s) => s.person_id === user.id && s.status === 'approved'
+        // ── FIX: filter by person_id (integer), NOT user.id (UUID) ──
+        (s) => s.person_id === user.person_id && s.status === 'approved'
       );
       setCompletedOrientations(completed);
     } catch (error) {
@@ -53,20 +60,29 @@ export default function AccountScreen({ user, onLogout }) {
   };
 
   const getRoleLabel = (role) => {
-    if (role === 'admin') return 'Administrator';
-    if (role === 'guard') return 'Security Guard';
+    if (role === 'admin')   return 'Administrator';
+    if (role === 'guard')   return 'Security Guard';
     if (role === 'visitor') return 'Visitor';
     return role;
   };
+
+  // Whether to show the completed orientations section
+  const showOrientations = user?.role === 'visitor';
 
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Account</Text>
+        {user?.isGuest && (
+          <View style={styles.guestBadge}>
+            <Text style={styles.guestBadgeText}>Guest</Text>
+          </View>
+        )}
       </View>
 
       <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
-  
+
+        {/* Profile Card */}
         <View style={styles.profileCard}>
           <View style={styles.avatarLarge}>
             <Text style={styles.avatarLargeText}>{getInitials(user?.name)}</Text>
@@ -75,11 +91,16 @@ export default function AccountScreen({ user, onLogout }) {
           <View style={styles.roleBadge}>
             <Text style={styles.roleText}>{getRoleLabel(user?.role)}</Text>
           </View>
+          {user?.isGuest && (
+            <Text style={styles.guestNote}>
+              Signed in as guest — orientations and QR codes are accessible.
+            </Text>
+          )}
         </View>
 
+        {/* Account Information */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Account Information</Text>
-
           <View style={styles.infoCard}>
             <View style={styles.infoRow}>
               <Ionicons name="mail-outline" size={20} color={theme.colors.primary} />
@@ -92,34 +113,30 @@ export default function AccountScreen({ user, onLogout }) {
             <View style={styles.divider} />
 
             <View style={styles.infoRow}>
-              <Ionicons
-                name="shield-checkmark-outline"
-                size={20}
-                color={theme.colors.primary}
-              />
+              <Ionicons name="shield-checkmark-outline" size={20} color={theme.colors.primary} />
               <View style={styles.infoContent}>
                 <Text style={styles.infoLabel}>Role</Text>
                 <Text style={styles.infoValue}>{getRoleLabel(user?.role)}</Text>
               </View>
             </View>
 
-            <View style={styles.divider} />
-
-            <View style={styles.infoRow}>
-              <Ionicons
-                name="finger-print-outline"
-                size={20}
-                color={theme.colors.primary}
-              />
-              <View style={styles.infoContent}>
-                <Text style={styles.infoLabel}>User ID</Text>
-                <Text style={styles.infoValue}>{user?.id || 'N/A'}</Text>
-              </View>
-            </View>
+            {user?.person_id && (
+              <>
+                <View style={styles.divider} />
+                <View style={styles.infoRow}>
+                  <Ionicons name="finger-print-outline" size={20} color={theme.colors.primary} />
+                  <View style={styles.infoContent}>
+                    <Text style={styles.infoLabel}>Person ID</Text>
+                    <Text style={styles.infoValue}>{user.person_id}</Text>
+                  </View>
+                </View>
+              </>
+            )}
           </View>
         </View>
 
-        {(user?.role === 'visitor' || user?.role === 'employee') && (
+        {/* Completed Orientations (visitors only) */}
+        {showOrientations && (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>
               Completed Orientations ({completedOrientations.length})
@@ -140,11 +157,7 @@ export default function AccountScreen({ user, onLogout }) {
                   <View key={submission.id}>
                     <View style={styles.orientationItem}>
                       <View style={styles.orientationIconSmall}>
-                        <Ionicons
-                          name="checkmark-circle"
-                          size={24}
-                          color={theme.colors.green}
-                        />
+                        <Ionicons name="checkmark-circle" size={24} color={theme.colors.green} />
                       </View>
                       <View style={styles.orientationDetails}>
                         <Text style={styles.orientationName}>
@@ -168,6 +181,7 @@ export default function AccountScreen({ user, onLogout }) {
           </View>
         )}
 
+        {/* Actions */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Actions</Text>
 
@@ -178,34 +192,29 @@ export default function AccountScreen({ user, onLogout }) {
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.actionButton}>
-            <Ionicons
-              name="help-circle-outline"
-              size={22}
-              color={theme.colors.textDark}
-            />
+            <Ionicons name="help-circle-outline" size={22} color={theme.colors.textDark} />
             <Text style={styles.actionText}>Help & Support</Text>
             <Ionicons name="chevron-forward" size={20} color={theme.colors.textMuted} />
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.actionButton}>
-            <Ionicons
-              name="information-circle-outline"
-              size={22}
-              color={theme.colors.textDark}
-            />
+            <Ionicons name="information-circle-outline" size={22} color={theme.colors.textDark} />
             <Text style={styles.actionText}>About</Text>
             <Ionicons name="chevron-forward" size={20} color={theme.colors.textMuted} />
           </TouchableOpacity>
         </View>
 
+        {/* Logout */}
         <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
           <Ionicons name="log-out-outline" size={22} color={theme.colors.white} />
-          <Text style={styles.logoutText}>Logout</Text>
+          <Text style={styles.logoutText}>
+            {user?.isGuest ? 'Exit Guest Session' : 'Logout'}
+          </Text>
         </TouchableOpacity>
 
         <View style={styles.footer}>
           <Text style={styles.footerText}>EHSS App v1.0.0</Text>
-          <Text style={styles.footerSubtext}>Powered by Clark Baltazar</Text>
+          <Text style={styles.footerSubtext}>Powered by Clark & Mike</Text>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -222,11 +231,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.spacing.lg,
     paddingTop: theme.spacing.lg,
     paddingBottom: theme.spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   headerTitle: {
     fontSize: theme.fontSize.heading,
     fontWeight: '700',
     color: theme.colors.white,
+  },
+  guestBadge: {
+    backgroundColor: 'rgba(255,255,255,0.25)',
+    paddingHorizontal: theme.spacing.sm,
+    paddingVertical: 4,
+    borderRadius: theme.radius.sm,
+  },
+  guestBadgeText: {
+    fontSize: theme.fontSize.small,
+    color: theme.colors.white,
+    fontWeight: '600',
   },
   body: {
     flex: 1,
@@ -271,6 +294,14 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSize.small,
     fontWeight: '600',
     color: theme.colors.primary,
+  },
+  guestNote: {
+    fontSize: theme.fontSize.small,
+    color: theme.colors.textMuted,
+    textAlign: 'center',
+    marginTop: theme.spacing.sm,
+    lineHeight: 18,
+    paddingHorizontal: theme.spacing.md,
   },
   section: {
     marginBottom: theme.spacing.md,

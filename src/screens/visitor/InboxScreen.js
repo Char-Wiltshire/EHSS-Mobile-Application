@@ -1,4 +1,11 @@
-import React, {useEffect, useState} from 'react';
+// ============================================================
+// src/screens/visitor/InboxScreen.js
+// BUG FIX: All person_id comparisons now use user.person_id
+// (integer from people table), not user.id (UUID from app_users).
+// Also completes the truncated styles from the original file.
+// ============================================================
+
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -13,10 +20,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../../components/theme';
 import { api } from '../../data/api';
 
-export default function InboxScreen({route}) {
+export default function InboxScreen({ route }) {
   const user = route.params?.user;
-  const [messages, setMessages] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [messages,        setMessages]        = useState([]);
+  const [loading,         setLoading]         = useState(true);
   const [selectedMessage, setSelectedMessage] = useState(null);
 
   useEffect(() => {
@@ -26,20 +33,21 @@ export default function InboxScreen({route}) {
   const fetchMessages = async () => {
     try {
       const submissions = await api.getSubmissions(user.token);
-      const mySubmissions = submissions.filter((s) => s.person_id === user.id);
+
+      // ── FIX: filter by person_id (integer), NOT user.id (UUID) ──
+      const mySubmissions = submissions.filter((s) => s.person_id === user.person_id);
 
       const generatedMessages = mySubmissions.map((submission) => ({
-        id: submission.id,
-        type: submission.status,
-        title: getMessageTitle(submission.status, submission),
-        body: getMessageBody(submission.status, submission),
-        timestamp: submission.reviewed_at || submission.submitted_at || submission.created_at,
-        read: false,
+        id:          submission.id,
+        type:        submission.status,
+        title:       getMessageTitle(submission.status),
+        body:        getMessageBody(submission.status, submission),
+        timestamp:   submission.reviewed_at || submission.submitted_at || submission.created_at,
+        read:        false,
         orientation: submission.orientations?.name,
       }));
 
-      generatedMessages.sort((a, b) => new Date (b.timestamp) - new Date(a.timestamp));
-
+      generatedMessages.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
       setMessages(generatedMessages);
     } catch (error) {
       console.error('Error fetching messages:', error);
@@ -49,16 +57,12 @@ export default function InboxScreen({route}) {
     }
   };
 
-  const getMessageTitle = (status, submission) => {
+  const getMessageTitle = (status) => {
     switch (status) {
-      case 'approved':
-        return 'Orientation Approved!';
-      case 'pending':
-        return 'Submission Under Review';
-      case 'rejected':
-        return 'Submission Needs Revision';
-      default:
-        return 'New Message';
+      case 'approved': return '✅ Orientation Approved!';
+      case 'pending':  return '⏳ Submission Under Review';
+      case 'rejected': return '⚠️ Submission Needs Revision';
+      default:         return 'New Message';
     }
   };
 
@@ -66,7 +70,7 @@ export default function InboxScreen({route}) {
     const orientationName = submission.orientations?.name || 'Orientation';
     switch (status) {
       case 'approved':
-        return `Congratulations! Your ${orientationName} has been approved. Your QR Code is now available in "My QR" tab.`;
+        return `Congratulations! Your ${orientationName} has been approved. Your QR Code is now available in the "My QR" tab.`;
       case 'pending':
         return `Your ${orientationName} submission is being reviewed by the admin team. You will be notified once it's approved.`;
       case 'rejected':
@@ -77,32 +81,26 @@ export default function InboxScreen({route}) {
   };
 
   const getMessageIcon = (type) => {
-    switch(type) {
-      case 'approved':
-        return { name: 'checkmark-circle', color: theme.colors.green };
-      case 'pending':
-        return { name: 'time', color: '#E4A000'};
-      case 'rejected':
-        return { name: 'close-circle', color: theme.colors.red };
-      default:
-        return { name: 'mail', color: theme.colors.primary }; 
-    } 
+    switch (type) {
+      case 'approved': return { name: 'checkmark-circle', color: theme.colors.green };
+      case 'pending':  return { name: 'time',             color: '#E4A000' };
+      case 'rejected': return { name: 'close-circle',     color: theme.colors.red };
+      default:         return { name: 'mail',             color: theme.colors.primary };
+    }
   };
 
   const handleMessagePress = (message) => {
     setSelectedMessage(message);
-
     setMessages((prev) =>
-      prev.map((m) => (m.id === message.id? {...m, read: true } : m))
+      prev.map((m) => (m.id === message.id ? { ...m, read: true } : m))
     );
   };
 
-  const closeMessage = () => {
-    setSelectedMessage(null);
-  };
+  const closeMessage = () => setSelectedMessage(null);
 
-  const unreadCount=messages.filter((m) => !m.read).length;
+  const unreadCount = messages.filter((m) => !m.read).length;
 
+  // ── Loading ────────────────────────────────────────────────
   if (loading) {
     return (
       <SafeAreaView style={styles.safe}>
@@ -116,7 +114,8 @@ export default function InboxScreen({route}) {
       </SafeAreaView>
     );
   }
- 
+
+  // ── Message Detail View ────────────────────────────────────
   if (selectedMessage) {
     const icon = getMessageIcon(selectedMessage.type);
     return (
@@ -127,37 +126,33 @@ export default function InboxScreen({route}) {
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Message</Text>
         </View>
- 
+
         <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
           <View style={styles.messageDetailCard}>
             <View style={[styles.messageDetailIcon, { backgroundColor: icon.color + '20' }]}>
               <Ionicons name={icon.name} size={48} color={icon.color} />
             </View>
- 
+
             <Text style={styles.messageDetailTitle}>{selectedMessage.title}</Text>
             <Text style={styles.messageDetailTime}>
               {new Date(selectedMessage.timestamp).toLocaleString()}
             </Text>
- 
+
             <View style={styles.divider} />
- 
+
             <Text style={styles.messageDetailBody}>{selectedMessage.body}</Text>
- 
+
             {selectedMessage.orientation && (
               <View style={styles.orientationBadge}>
                 <Ionicons name="school" size={16} color={theme.colors.primary} />
                 <Text style={styles.orientationText}>{selectedMessage.orientation}</Text>
               </View>
             )}
- 
+
             {selectedMessage.type === 'approved' && (
               <TouchableOpacity
                 style={styles.actionButton}
-                onPress={() => {
-                  closeMessage();
-                  // Navigate to My QR tab (you'll need to add navigation prop)
-                  // navigation.navigate('My QR');
-                }}
+                onPress={closeMessage}
               >
                 <Ionicons name="qr-code" size={20} color={theme.colors.white} />
                 <Text style={styles.actionButtonText}>View My QR Code</Text>
@@ -169,6 +164,7 @@ export default function InboxScreen({route}) {
     );
   }
 
+  // ── Inbox List ────────────────────────────────────────────
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.header}>
@@ -179,7 +175,7 @@ export default function InboxScreen({route}) {
           </View>
         )}
       </View>
- 
+
       <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
         {messages.length === 0 ? (
           <View style={styles.emptyContainer}>
@@ -201,9 +197,9 @@ export default function InboxScreen({route}) {
                 <View style={[styles.messageIcon, { backgroundColor: icon.color + '20' }]}>
                   <Ionicons name={icon.name} size={24} color={icon.color} />
                 </View>
- 
+
                 <View style={styles.messageInfo}>
-                  <Text style={[styles.messageTitle, !message.read && styles.messageUnread]}>
+                  <Text style={[styles.messageTitle, !message.read && styles.messageTitleUnread]}>
                     {message.title}
                   </Text>
                   <Text style={styles.messageBody} numberOfLines={2}>
@@ -213,7 +209,8 @@ export default function InboxScreen({route}) {
                     {new Date(message.timestamp).toLocaleDateString()}
                   </Text>
                 </View>
- 
+
+                {!message.read && <View style={styles.unreadDot} />}
                 <Ionicons name="chevron-forward" size={20} color={theme.colors.textMuted} />
               </TouchableOpacity>
             );
@@ -294,6 +291,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 22,
   },
+  // ── Message List ────────────────────────────────────────────
   messageCard: {
     backgroundColor: theme.colors.white,
     borderRadius: theme.radius.md,
@@ -305,5 +303,117 @@ const styles = StyleSheet.create({
     borderWidth: 0.5,
     borderColor: theme.colors.border,
   },
-  
-})
+  messageCardUnread: {
+    borderLeftWidth: 4,
+    borderLeftColor: theme.colors.primary,
+  },
+  messageIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: theme.radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  messageInfo: {
+    flex: 1,
+  },
+  messageTitle: {
+    fontSize: theme.fontSize.body,
+    fontWeight: '600',
+    color: theme.colors.textDark,
+    marginBottom: 4,
+  },
+  messageTitleUnread: {
+    fontWeight: '700',
+  },
+  messageBody: {
+    fontSize: theme.fontSize.small,
+    color: theme.colors.textMuted,
+    lineHeight: 18,
+    marginBottom: 4,
+  },
+  messageTime: {
+    fontSize: theme.fontSize.small,
+    color: theme.colors.textMuted,
+  },
+  unreadDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: theme.colors.primary,
+  },
+  // ── Message Detail ──────────────────────────────────────────
+  messageDetailCard: {
+    backgroundColor: theme.colors.white,
+    borderRadius: theme.radius.lg,
+    padding: theme.spacing.lg,
+    margin: theme.spacing.xs,
+    alignItems: 'center',
+    borderWidth: 0.5,
+    borderColor: theme.colors.border,
+  },
+  messageDetailIcon: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: theme.spacing.md,
+  },
+  messageDetailTitle: {
+    fontSize: theme.fontSize.title,
+    fontWeight: '700',
+    color: theme.colors.textDark,
+    textAlign: 'center',
+    marginBottom: theme.spacing.xs,
+  },
+  messageDetailTime: {
+    fontSize: theme.fontSize.small,
+    color: theme.colors.textMuted,
+    marginBottom: theme.spacing.md,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: theme.colors.border,
+    alignSelf: 'stretch',
+    marginVertical: theme.spacing.md,
+  },
+  messageDetailBody: {
+    fontSize: theme.fontSize.body,
+    color: theme.colors.textDark,
+    lineHeight: 22,
+    textAlign: 'center',
+    marginBottom: theme.spacing.lg,
+  },
+  orientationBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    backgroundColor: theme.colors.lightBlue,
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.sm,
+    borderRadius: theme.radius.md,
+    marginBottom: theme.spacing.lg,
+  },
+  orientationText: {
+    fontSize: theme.fontSize.body,
+    fontWeight: '600',
+    color: theme.colors.primary,
+  },
+  actionButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    backgroundColor: theme.colors.primary,
+    paddingHorizontal: theme.spacing.lg,
+    paddingVertical: theme.spacing.md,
+    borderRadius: theme.radius.md,
+    alignSelf: 'stretch',
+    justifyContent: 'center',
+  },
+  actionButtonText: {
+    fontSize: theme.fontSize.body,
+    fontWeight: '700',
+    color: theme.colors.white,
+  },
+});

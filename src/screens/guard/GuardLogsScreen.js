@@ -34,7 +34,7 @@ export default function GuardLogsScreen ({ route }) {
   const fetchLogs = async () => {
     try {
       const data = await api.getEntryLogs(token);
-      const myLogs = data.filter((log) => log.guard_id === user?.id);
+      const myLogs = data.filter((log) => log.guard_id === user.id);
       setLogs(myLogs);
     } catch (error) {
       console.error('Error fetching logs:', error);

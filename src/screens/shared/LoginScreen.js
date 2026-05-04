@@ -1,3 +1,7 @@
+// ============================================================
+// src/screens/shared/LoginScreen.js
+// ============================================================
+
 import React, { useState } from 'react';
 import {
   View,
@@ -10,11 +14,12 @@ import {
   Platform,
   Alert,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../../components/theme';
 import { api } from '../../data/api';
 
-export default function LoginScreen({ onLogin }) {
-  const [email,    setEmail]    = useState('');
+export default function LoginScreen({ onLogin, navigation }) {
+  const [email,   setEmail]   = useState('');
   const [password, setPassword] = useState('');
   const [loading,  setLoading]  = useState(false);
 
@@ -25,7 +30,6 @@ export default function LoginScreen({ onLogin }) {
     }
 
     setLoading(true);
-
     try {
       const response = await api.login(email, password);
 
@@ -35,7 +39,7 @@ export default function LoginScreen({ onLogin }) {
         Alert.alert('Login failed', response.error || 'Invalid email or password.');
       }
     } catch (error) {
-      Alert.alert('Connection error', 'Could not reach the server. Make sure the backend is running.');
+      Alert.alert('Connection error', 'Could not reach the server. Please check your connection.');
     } finally {
       setLoading(false);
     }
@@ -47,15 +51,17 @@ export default function LoginScreen({ onLogin }) {
         style={styles.container}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        <View style={styles.header}>
+        {/* Logo */}
+        <View style={styles.logoSection}>
           <View style={styles.redBar} />
-          <View style={styles.headerContent}>
+          <View style={styles.logoContent}>
             <Text style={styles.appTitle}>EHSS</Text>
             <Text style={styles.appSubtitle}>Environment, Health, Safety & Security</Text>
           </View>
           <View style={styles.blueBar} />
         </View>
 
+        {/* Sign-In Card */}
         <View style={styles.card}>
           <Text style={styles.welcomeText}>Welcome Back!</Text>
           <Text style={styles.instructionText}>Sign in to your account</Text>
@@ -95,6 +101,34 @@ export default function LoginScreen({ onLogin }) {
             </Text>
           </TouchableOpacity>
 
+          {/* Divider */}
+          <View style={styles.dividerRow}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerText}>or</Text>
+            <View style={styles.dividerLine} />
+          </View>
+
+          {/* Guest Sign-In */}
+          <TouchableOpacity
+            style={styles.guestButton}
+            onPress={() => navigation.navigate('GuestLogin')}
+          >
+            <Ionicons name="person-outline" size={18} color={theme.colors.primary} />
+            <Text style={styles.guestButtonText}>Sign in as Guest</Text>
+          </TouchableOpacity>
+
+          {/* Register Link */}
+          <TouchableOpacity
+            style={styles.registerLink}
+            onPress={() => navigation.navigate('Register')}
+          >
+            <Text style={styles.registerLinkText}>
+              New employee or contractor?{' '}
+              <Text style={styles.registerLinkBold}>Create an account</Text>
+            </Text>
+          </TouchableOpacity>
+
+          {/* Demo Hints */}
           <View style={styles.demoHints}>
             <Text style={styles.demoTitle}>Demo accounts</Text>
             <Text style={styles.demoText}>Admin: admin@ehss.com / 1234</Text>
@@ -105,10 +139,9 @@ export default function LoginScreen({ onLogin }) {
         {/* Footer */}
         <View style={styles.footer}>
           <View style={styles.footerStripe} />
-          <Text style={styles.footerText}>Powered by Clark Baltazar!</Text>
+          <Text style={styles.footerText}>Powered by Clark & Mike!</Text>
           <View style={styles.footerStripe} />
         </View>
-
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -124,7 +157,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: theme.spacing.lg,
   },
-  header: {
+  logoSection: {
     alignItems: 'center',
     marginBottom: theme.spacing.xl,
   },
@@ -135,7 +168,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     marginBottom: theme.spacing.sm,
   },
-  headerContent: {
+  logoContent: {
     alignItems: 'center',
     paddingVertical: theme.spacing.sm,
   },
@@ -214,8 +247,52 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 1,
   },
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.md,
+    marginVertical: theme.spacing.md,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: theme.colors.border,
+  },
+  dividerText: {
+    fontSize: theme.fontSize.small,
+    color: theme.colors.textMuted,
+  },
+  guestButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: theme.spacing.sm,
+    borderWidth: 1.5,
+    borderColor: theme.colors.primary,
+    borderRadius: theme.radius.sm,
+    paddingVertical: theme.spacing.md,
+    marginBottom: theme.spacing.sm,
+  },
+  guestButtonText: {
+    color: theme.colors.primary,
+    fontSize: theme.fontSize.body,
+    fontWeight: '700',
+  },
+  registerLink: {
+    alignItems: 'center',
+    paddingVertical: theme.spacing.sm,
+    marginBottom: theme.spacing.sm,
+  },
+  registerLinkText: {
+    fontSize: theme.fontSize.small,
+    color: theme.colors.textMuted,
+    textAlign: 'center',
+  },
+  registerLinkBold: {
+    color: theme.colors.primary,
+    fontWeight: '700',
+  },
   demoHints: {
-    marginTop: theme.spacing.lg,
     padding: theme.spacing.md,
     backgroundColor: theme.colors.lightBlue,
     borderRadius: theme.radius.sm,
