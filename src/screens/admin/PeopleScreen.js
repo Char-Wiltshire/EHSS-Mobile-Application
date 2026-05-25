@@ -1,49 +1,64 @@
+// ============================================================
+// src/screens/admin/PeopleScreen.js
+// CHANGES:
+//   - Filter tabs: replaced horizontal ScrollView with a compact
+//     2×2 grid layout — label + count badge, tight padding
+//   - Added delete person: trash icon in modal header +
+//     "Remove Person" button at bottom of edit form,
+//     both show a confirmation alert before deleting
+//   - Added 'contractor' type (already in DB schema)
+//   - Contractor uses amber (#E4A000) for visual distinction
+// ============================================================
+
 import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
   ScrollView,
   StyleSheet,
-  SafeAreaView,
   TouchableOpacity,
   TextInput,
   Modal,
   Alert,
   ActivityIndicator,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../../components/theme';
 import { api } from '../../data/api';
 
+// ── Single source of truth for type colours ───────────────────
+const TYPE_COLORS = {
+  employee:   theme.colors.primary,
+  contractor: '#E4A000',
+  visitor:    theme.colors.green,
+};
+const getTypeColor = (type) => TYPE_COLORS[type] || theme.colors.textMuted;
+
 export default function PeopleScreen({ route }) {
-  const user = route.params?.user;
+  const user  = route.params?.user;
   const token = route.params?.token;
 
-  const [people, setPeople] = useState([]);
+  const [people,         setPeople]         = useState([]);
   const [filteredPeople, setFilteredPeople] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedFilter, setSelectedFilter] = useState('all'); // 'all', 'visitor', 'employee'
-  const [modalVisible, setModalVisible] = useState(false);
-  const [editingPerson, setEditingPerson] = useState(null);
+  const [loading,        setLoading]        = useState(true);
+  const [searchQuery,    setSearchQuery]    = useState('');
+  const [selectedFilter, setSelectedFilter] = useState('all');
+  const [modalVisible,   setModalVisible]   = useState(false);
+  const [editingPerson,  setEditingPerson]  = useState(null);
+  const [deleting,       setDeleting]       = useState(false);
 
-  // Form state
   const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    id_number: '',
-    type: 'visitor',
+    name:       '',
+    email:      '',
+    id_number:  '',
+    type:       'visitor',
     department: '',
-    company: '',
+    company:    '',
   });
 
-  useEffect(() => {
-    fetchPeople();
-  }, []);
-
-  useEffect(() => {
-    filterPeople();
-  }, [searchQuery, selectedFilter, people]);
+  useEffect(() => { fetchPeople(); }, []);
+  useEffect(() => { filterPeople(); }, [searchQuery, selectedFilter, people]);
 
   const fetchPeople = async () => {
     try {
@@ -59,47 +74,38 @@ export default function PeopleScreen({ route }) {
 
   const filterPeople = () => {
     let filtered = [...people];
-
-    // Filter by type
     if (selectedFilter !== 'all') {
       filtered = filtered.filter((p) => p.type === selectedFilter);
     }
-
-    // Filter by search query
     if (searchQuery) {
+      const q = searchQuery.toLowerCase();
       filtered = filtered.filter(
         (p) =>
-          p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          p.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          p.id_number?.toLowerCase().includes(searchQuery.toLowerCase())
+          p.name.toLowerCase().includes(q) ||
+          p.email.toLowerCase().includes(q) ||
+          p.id_number?.toLowerCase().includes(q)
       );
     }
-
     setFilteredPeople(filtered);
   };
 
+  // ── Modal handlers ────────────────────────────────────────
+
   const openAddModal = () => {
     setEditingPerson(null);
-    setFormData({
-      name: '',
-      email: '',
-      id_number: '',
-      type: 'visitor',
-      department: '',
-      company: '',
-    });
+    setFormData({ name: '', email: '', id_number: '', type: 'visitor', department: '', company: '' });
     setModalVisible(true);
   };
 
   const openEditModal = (person) => {
     setEditingPerson(person);
     setFormData({
-      name: person.name,
-      email: person.email,
-      id_number: person.id_number || '',
-      type: person.type,
+      name:       person.name,
+      email:      person.email,
+      id_number:  person.id_number  || '',
+      type:       person.type,
       department: person.department || '',
-      company: person.company || '',
+      company:    person.company    || '',
     });
     setModalVisible(true);
   };
@@ -109,18 +115,14 @@ export default function PeopleScreen({ route }) {
       Alert.alert('Missing Fields', 'Please fill in name, email, and type.');
       return;
     }
-
     try {
       if (editingPerson) {
-        // Update existing person
         await api.updatePerson(editingPerson.id, formData, token);
         Alert.alert('Success', 'Person updated successfully');
       } else {
-        // Add new person
         await api.addPerson(formData, token);
         Alert.alert('Success', 'Person added successfully');
       }
-
       setModalVisible(false);
       fetchPeople();
     } catch (error) {
@@ -129,19 +131,50 @@ export default function PeopleScreen({ route }) {
     }
   };
 
-  const getInitials = (name) => {
-    if (!name) return '?';
-    return name
-      .split(' ')
-      .map((n) => n[0])
-      .join('')
-      .toUpperCase()
-      .slice(0, 2);
+  // ── Delete handler ────────────────────────────────────────
+
+  const handleDelete = () => {
+    Alert.alert(
+      'Remove Person',
+      `Are you sure you want to remove ${editingPerson.name} from the system?\n\nThis will also remove their orientation submissions and batch assignments. This action cannot be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Remove', style: 'destructive', onPress: confirmDelete },
+      ]
+    );
   };
 
-  const getTypeColor = (type) => {
-    return type === 'employee' ? theme.colors.primary : theme.colors.green;
+  const confirmDelete = async () => {
+    setDeleting(true);
+    try {
+      await api.deletePerson(editingPerson.id, token);
+      setModalVisible(false);
+      fetchPeople();
+      Alert.alert('Removed', `${editingPerson.name} has been removed from the system.`);
+    } catch (error) {
+      console.error('Error deleting person:', error);
+      Alert.alert('Error', 'Could not remove this person. Please try again.');
+    } finally {
+      setDeleting(false);
+    }
   };
+
+  // ── Helpers ───────────────────────────────────────────────
+
+  const getInitials = (name) => {
+    if (!name) return '?';
+    return name.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2);
+  };
+
+  // ── Filter tab config ─────────────────────────────────────
+  const FILTER_TABS = [
+    { key: 'all',        label: 'All',         count: people.length },
+    { key: 'employee',   label: 'Employees',   count: people.filter((p) => p.type === 'employee').length },
+    { key: 'contractor', label: 'Contractors', count: people.filter((p) => p.type === 'contractor').length },
+    { key: 'visitor',    label: 'Visitors',    count: people.filter((p) => p.type === 'visitor').length },
+  ];
+
+  // ── Loading ───────────────────────────────────────────────
 
   if (loading) {
     return (
@@ -166,7 +199,7 @@ export default function PeopleScreen({ route }) {
 
       {/* Search Bar */}
       <View style={styles.searchContainer}>
-        <Ionicons name="search" size={20} color={theme.colors.textMuted} />
+        <Ionicons name="search" size={18} color={theme.colors.textMuted} />
         <TextInput
           style={styles.searchInput}
           placeholder="Search by name, email, or ID..."
@@ -176,51 +209,65 @@ export default function PeopleScreen({ route }) {
         />
         {searchQuery.length > 0 && (
           <TouchableOpacity onPress={() => setSearchQuery('')}>
-            <Ionicons name="close-circle" size={20} color={theme.colors.textMuted} />
+            <Ionicons name="close-circle" size={18} color={theme.colors.textMuted} />
           </TouchableOpacity>
         )}
       </View>
 
-      {/* Filter Tabs */}
-      <View style={styles.filterContainer}>
-        <TouchableOpacity
-          style={[styles.filterTab, selectedFilter === 'all' && styles.filterTabActive]}
-          onPress={() => setSelectedFilter('all')}
-        >
-          <Text
-            style={[styles.filterText, selectedFilter === 'all' && styles.filterTextActive]}
-          >
-            All ({people.length})
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.filterTab, selectedFilter === 'employee' && styles.filterTabActive]}
-          onPress={() => setSelectedFilter('employee')}
-        >
-          <Text
-            style={[
-              styles.filterText,
-              selectedFilter === 'employee' && styles.filterTextActive,
-            ]}
-          >
-            Employees ({people.filter((p) => p.type === 'employee').length})
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.filterTab, selectedFilter === 'visitor' && styles.filterTabActive]}
-          onPress={() => setSelectedFilter('visitor')}
-        >
-          <Text
-            style={[
-              styles.filterText,
-              selectedFilter === 'visitor' && styles.filterTextActive,
-            ]}
-          >
-            Visitors ({people.filter((p) =>  p.type === 'visitor').length})
-          </Text>
-        </TouchableOpacity>
+      {/* ── Compact Filter Grid (2 rows × 2 columns) ──────────
+          Each tab: label on left, count badge on right.
+          paddingVertical is kept tight (6px) so the block
+          stays slim and doesn't dominate the screen.
+      ───────────────────────────────────────────────────── */}
+      <View style={styles.filterGrid}>
+        <View style={styles.filterRow}>
+          {FILTER_TABS.slice(0, 2).map((tab) => (
+            <TouchableOpacity
+              key={tab.key}
+              style={[styles.filterTab, selectedFilter === tab.key && styles.filterTabActive]}
+              onPress={() => setSelectedFilter(tab.key)}
+            >
+              <Text style={[styles.filterText, selectedFilter === tab.key && styles.filterTextActive]}>
+                {tab.label}
+              </Text>
+              <View style={[
+                styles.filterCountBadge,
+                selectedFilter === tab.key && styles.filterCountBadgeActive,
+              ]}>
+                <Text style={[
+                  styles.filterCountText,
+                  selectedFilter === tab.key && styles.filterCountTextActive,
+                ]}>
+                  {tab.count}
+                </Text>
+              </View>
+            </TouchableOpacity>
+          ))}
+        </View>
+        <View style={styles.filterRow}>
+          {FILTER_TABS.slice(2, 4).map((tab) => (
+            <TouchableOpacity
+              key={tab.key}
+              style={[styles.filterTab, selectedFilter === tab.key && styles.filterTabActive]}
+              onPress={() => setSelectedFilter(tab.key)}
+            >
+              <Text style={[styles.filterText, selectedFilter === tab.key && styles.filterTextActive]}>
+                {tab.label}
+              </Text>
+              <View style={[
+                styles.filterCountBadge,
+                selectedFilter === tab.key && styles.filterCountBadgeActive,
+              ]}>
+                <Text style={[
+                  styles.filterCountText,
+                  selectedFilter === tab.key && styles.filterCountTextActive,
+                ]}>
+                  {tab.count}
+                </Text>
+              </View>
+            </TouchableOpacity>
+          ))}
+        </View>
       </View>
 
       <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
@@ -229,9 +276,7 @@ export default function PeopleScreen({ route }) {
             <Ionicons name="people-outline" size={80} color={theme.colors.textMuted} />
             <Text style={styles.emptyTitle}>No People Found</Text>
             <Text style={styles.emptyText}>
-              {searchQuery
-                ? 'Try a different search term'
-                : 'Add people to get started'}
+              {searchQuery ? 'Try a different search term' : 'Add people to get started'}
             </Text>
           </View>
         ) : (
@@ -241,15 +286,8 @@ export default function PeopleScreen({ route }) {
               style={styles.personCard}
               onPress={() => openEditModal(person)}
             >
-              <View
-                style={[
-                  styles.avatar,
-                  { backgroundColor: getTypeColor(person.type) + '20' },
-                ]}
-              >
-                <Text
-                  style={[styles.avatarText, { color: getTypeColor(person.type) }]}
-                >
+              <View style={[styles.avatar, { backgroundColor: getTypeColor(person.type) + '20' }]}>
+                <Text style={[styles.avatarText, { color: getTypeColor(person.type) }]}>
                   {getInitials(person.name)}
                 </Text>
               </View>
@@ -263,52 +301,79 @@ export default function PeopleScreen({ route }) {
               </View>
 
               <View style={styles.personMeta}>
-                <View
-                  style={[
-                    styles.typeBadge,
-                    { backgroundColor: getTypeColor(person.type) + '20' },
-                  ]}
-                >
-                  <Text
-                    style={[styles.typeText, { color: getTypeColor(person.type) }]}
-                  >
+                <View style={[styles.typeBadge, { backgroundColor: getTypeColor(person.type) + '20' }]}>
+                  <Text style={[styles.typeText, { color: getTypeColor(person.type) }]}>
                     {person.type}
                   </Text>
                 </View>
-                <Ionicons
-                  name="chevron-forward"
-                  size={20}
-                  color={theme.colors.textMuted}
-                />
+                <Ionicons name="chevron-forward" size={20} color={theme.colors.textMuted} />
               </View>
             </TouchableOpacity>
           ))
         )}
       </ScrollView>
 
-      {/* Add Button */}
+      {/* FAB */}
       <TouchableOpacity style={styles.fab} onPress={openAddModal}>
         <Ionicons name="add" size={28} color={theme.colors.white} />
       </TouchableOpacity>
 
-      {/* Add/Edit Modal */}
-      <Modal visible={modalVisible} animationType="slide" onRequestClose={() => setModalVisible(false)}>
+      {/* ── Add / Edit Modal ─────────────────────────────────── */}
+      <Modal
+        visible={modalVisible}
+        animationType="slide"
+        onRequestClose={() => setModalVisible(false)}
+      >
         <SafeAreaView style={styles.modalSafe}>
+
+          {/* Modal header */}
           <View style={styles.modalHeader}>
-            <TouchableOpacity onPress={() => setModalVisible(false)}>
-              <Ionicons name="close" size={28} color={theme.colors.white} />
+            <TouchableOpacity
+              onPress={() => setModalVisible(false)}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Ionicons name="close" size={26} color={theme.colors.white} />
             </TouchableOpacity>
+
             <Text style={styles.modalTitle}>
               {editingPerson ? 'Edit Person' : 'Add Person'}
             </Text>
-            <TouchableOpacity onPress={handleSave}>
-              <Text style={styles.saveButton}>Save</Text>
-            </TouchableOpacity>
+
+            {/* Right: trash icon (edit only) + Save */}
+            <View style={styles.modalHeaderRight}>
+              {editingPerson && (
+                <TouchableOpacity
+                  onPress={handleDelete}
+                  disabled={deleting}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  {deleting
+                    ? <ActivityIndicator size="small" color={theme.colors.white} />
+                    : <Ionicons name="trash-outline" size={22} color="#FFB3B3" />
+                  }
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity onPress={handleSave} disabled={deleting}>
+                <Text style={[styles.saveButton, deleting && { opacity: 0.5 }]}>Save</Text>
+              </TouchableOpacity>
+            </View>
           </View>
 
+          {/* Subtle hint about the trash icon — only when editing */}
+          {editingPerson && (
+            <View style={styles.editHintStrip}>
+              <Ionicons name="information-circle-outline" size={13} color={theme.colors.textMuted} />
+              <Text style={styles.editHintText}>
+                Tap the trash icon or the button below to permanently remove this person.
+              </Text>
+            </View>
+          )}
+
           <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
+
+            {/* Name */}
             <View style={styles.formGroup}>
-              <Text style={styles.label}>Name *</Text>
+              <Text style={styles.label}>Name <Text style={styles.required}>*</Text></Text>
               <TextInput
                 style={styles.input}
                 placeholder="Full Name"
@@ -318,8 +383,9 @@ export default function PeopleScreen({ route }) {
               />
             </View>
 
+            {/* Email */}
             <View style={styles.formGroup}>
-              <Text style={styles.label}>Email *</Text>
+              <Text style={styles.label}>Email <Text style={styles.required}>*</Text></Text>
               <TextInput
                 style={styles.input}
                 placeholder="email@example.com"
@@ -331,57 +397,47 @@ export default function PeopleScreen({ route }) {
               />
             </View>
 
+            {/* ID Number */}
             <View style={styles.formGroup}>
               <Text style={styles.label}>ID Number</Text>
               <TextInput
                 style={styles.input}
-                placeholder="E-001, V-001, etc."
+                placeholder="E-001, V-001, C-001, etc."
                 placeholderTextColor={theme.colors.textMuted}
                 value={formData.id_number}
                 onChangeText={(text) => setFormData({ ...formData, id_number: text })}
               />
             </View>
 
+            {/* Type selector */}
             <View style={styles.formGroup}>
-              <Text style={styles.label}>Type *</Text>
+              <Text style={styles.label}>Type <Text style={styles.required}>*</Text></Text>
               <View style={styles.typeSelector}>
-                <TouchableOpacity
-                  style={[
-                    styles.typeOption,
-                    formData.type === 'employee' && styles.typeOptionActive,
-                  ]}
-                  onPress={() => setFormData({ ...formData, type: 'employee' })}
-                >
-                  <Text
+                {['employee', 'contractor', 'visitor'].map((t) => (
+                  <TouchableOpacity
+                    key={t}
                     style={[
-                      styles.typeOptionText,
-                      formData.type === 'employee' && styles.typeOptionTextActive,
+                      styles.typeOption,
+                      formData.type === t && {
+                        backgroundColor: getTypeColor(t),
+                        borderColor:     getTypeColor(t),
+                      },
                     ]}
+                    onPress={() => setFormData({ ...formData, type: t })}
                   >
-                    Employee
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[
-                    styles.typeOption,
-                    formData.type === 'visitor' && styles.typeOptionActive,
-                  ]}
-                  onPress={() => setFormData({ ...formData, type: 'visitor' })}
-                >
-                  <Text
-                    style={[
+                    <Text style={[
                       styles.typeOptionText,
-                      formData.type === 'visitor' && styles.typeOptionTextActive,
-                    ]}
-                  >
-                    Visitor
-                  </Text>
-                </TouchableOpacity>
+                      formData.type === t && styles.typeOptionTextActive,
+                    ]}>
+                      {t.charAt(0).toUpperCase() + t.slice(1)}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
               </View>
             </View>
 
-            {formData.type === 'employee' && (
+            {/* Department — employee and contractor only */}
+            {(formData.type === 'employee' || formData.type === 'contractor') && (
               <View style={styles.formGroup}>
                 <Text style={styles.label}>Department</Text>
                 <TextInput
@@ -394,6 +450,7 @@ export default function PeopleScreen({ route }) {
               </View>
             )}
 
+            {/* Company */}
             <View style={styles.formGroup}>
               <Text style={styles.label}>Company</Text>
               <TextInput
@@ -404,6 +461,26 @@ export default function PeopleScreen({ route }) {
                 onChangeText={(text) => setFormData({ ...formData, company: text })}
               />
             </View>
+
+            {/* ── Delete button at bottom — only in edit mode ── */}
+            {editingPerson && (
+              <TouchableOpacity
+                style={[styles.deleteButton, deleting && { opacity: 0.6 }]}
+                onPress={handleDelete}
+                disabled={deleting}
+              >
+                {deleting ? (
+                  <ActivityIndicator size="small" color={theme.colors.white} />
+                ) : (
+                  <>
+                    <Ionicons name="trash-outline" size={18} color={theme.colors.white} />
+                    <Text style={styles.deleteButtonText}>Remove Person</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            )}
+
+            <View style={{ height: theme.spacing.xl }} />
           </ScrollView>
         </SafeAreaView>
       </Modal>
@@ -416,6 +493,8 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: theme.colors.background,
   },
+
+  // ── Header ─────────────────────────────────────────────────
   header: {
     backgroundColor: theme.colors.primary,
     paddingHorizontal: theme.spacing.lg,
@@ -432,6 +511,8 @@ const styles = StyleSheet.create({
     color: '#B5D4F4',
     marginTop: 2,
   },
+
+  // ── Search ─────────────────────────────────────────────────
   searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -450,16 +531,25 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSize.body,
     color: theme.colors.textDark,
   },
-  filterContainer: {
-    flexDirection: 'row',
+
+  // ── Filter Grid ────────────────────────────────────────────
+  filterGrid: {
     paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.sm,
-    gap: theme.spacing.sm,
+    paddingTop: theme.spacing.sm,
+    paddingBottom: theme.spacing.xs,
+    gap: 5,
+  },
+  filterRow: {
+    flexDirection: 'row',
+    gap: 5,
   },
   filterTab: {
     flex: 1,
-    paddingVertical: theme.spacing.xs + 2,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 6,
+    paddingHorizontal: theme.spacing.sm,
     borderRadius: theme.radius.sm,
     backgroundColor: theme.colors.white,
     borderWidth: 0.5,
@@ -470,16 +560,38 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.primary,
   },
   filterText: {
-    fontSize: theme.fontSize.small,
+    fontSize: 12,
     fontWeight: '600',
     color: theme.colors.textMuted,
   },
   filterTextActive: {
     color: theme.colors.white,
   },
+  filterCountBadge: {
+    backgroundColor: theme.colors.background,
+    borderRadius: 8,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    minWidth: 20,
+    alignItems: 'center',
+  },
+  filterCountBadgeActive: {
+    backgroundColor: 'rgba(255,255,255,0.25)',
+  },
+  filterCountText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: theme.colors.textMuted,
+  },
+  filterCountTextActive: {
+    color: theme.colors.white,
+  },
+
+  // ── Body ───────────────────────────────────────────────────
   body: {
     flex: 1,
     paddingHorizontal: theme.spacing.md,
+    paddingTop: theme.spacing.xs,
   },
   loadingContainer: {
     flex: 1,
@@ -509,6 +621,8 @@ const styles = StyleSheet.create({
     color: theme.colors.textMuted,
     textAlign: 'center',
   },
+
+  // ── Person cards ───────────────────────────────────────────
   personCard: {
     backgroundColor: theme.colors.white,
     borderRadius: theme.radius.md,
@@ -526,6 +640,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   avatarText: {
     fontSize: theme.fontSize.subtitle,
@@ -552,6 +667,7 @@ const styles = StyleSheet.create({
   personMeta: {
     alignItems: 'flex-end',
     gap: theme.spacing.xs,
+    flexShrink: 0,
   },
   typeBadge: {
     paddingHorizontal: theme.spacing.sm,
@@ -563,6 +679,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     textTransform: 'capitalize',
   },
+
+  // ── FAB ────────────────────────────────────────────────────
   fab: {
     position: 'absolute',
     bottom: theme.spacing.lg,
@@ -579,6 +697,8 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.25,
     shadowRadius: 4,
   },
+
+  // ── Modal ──────────────────────────────────────────────────
   modalSafe: {
     flex: 1,
     backgroundColor: theme.colors.background,
@@ -596,12 +716,39 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSize.subtitle,
     fontWeight: '700',
     color: theme.colors.white,
+    flex: 1,
+    textAlign: 'center',
+  },
+  modalHeaderRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.md,
   },
   saveButton: {
     fontSize: theme.fontSize.body,
     fontWeight: '700',
     color: theme.colors.white,
   },
+
+  // ── Edit hint strip ────────────────────────────────────────
+  editHintStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: theme.colors.background,
+    paddingHorizontal: theme.spacing.lg,
+    paddingVertical: 6,
+    borderBottomWidth: 0.5,
+    borderBottomColor: theme.colors.border,
+  },
+  editHintText: {
+    fontSize: 11,
+    color: theme.colors.textMuted,
+    flex: 1,
+    lineHeight: 15,
+  },
+
+  // ── Form ───────────────────────────────────────────────────
   modalBody: {
     flex: 1,
     padding: theme.spacing.md,
@@ -614,6 +761,9 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: theme.colors.textDark,
     marginBottom: theme.spacing.xs,
+  },
+  required: {
+    color: theme.colors.red,
   },
   input: {
     backgroundColor: theme.colors.white,
@@ -638,16 +788,29 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
   },
-  typeOptionActive: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primary,
-  },
   typeOptionText: {
-    fontSize: theme.fontSize.body,
+    fontSize: theme.fontSize.small,
     fontWeight: '600',
     color: theme.colors.textMuted,
   },
   typeOptionTextActive: {
+    color: theme.colors.white,
+  },
+
+  // ── Delete button (bottom of form) ─────────────────────────
+  deleteButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: theme.spacing.sm,
+    backgroundColor: theme.colors.red,
+    borderRadius: theme.radius.md,
+    paddingVertical: theme.spacing.md,
+    marginTop: theme.spacing.lg,
+  },
+  deleteButtonText: {
+    fontSize: theme.fontSize.body,
+    fontWeight: '700',
     color: theme.colors.white,
   },
 });

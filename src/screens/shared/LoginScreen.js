@@ -1,28 +1,58 @@
 // ============================================================
 // src/screens/shared/LoginScreen.js
+// CHANGES:
+//   - Added Remember Me (saves email + password to AsyncStorage)
+//   - Added show/hide password toggle
+//   - Added icons inside input fields
+//   - Removed hardcoded demo account hints (security)
 // ============================================================
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  SafeAreaView,
   KeyboardAvoidingView,
   Platform,
   Alert,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../../components/theme';
 import { api } from '../../data/api';
 
-export default function LoginScreen({ onLogin, navigation }) {
-  const [email,   setEmail]   = useState('');
-  const [password, setPassword] = useState('');
-  const [loading,  setLoading]  = useState(false);
+const REMEMBER_ME_KEY = 'ehss_remember_me';
 
+export default function LoginScreen({ onLogin, navigation }) {
+  const [email,        setEmail]        = useState('');
+  const [password,     setPassword]     = useState('');
+  const [loading,      setLoading]      = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe,   setRememberMe]   = useState(false);
+
+  // ── Load remembered credentials on mount ─────────────────
+  useEffect(() => {
+    loadRememberedCredentials();
+  }, []);
+
+  const loadRememberedCredentials = async () => {
+    try {
+      const saved = await AsyncStorage.getItem(REMEMBER_ME_KEY);
+      if (saved) {
+        const { email: savedEmail, password: savedPassword } = JSON.parse(saved);
+        setEmail(savedEmail   || '');
+        setPassword(savedPassword || '');
+        setRememberMe(true);
+      }
+    } catch (error) {
+      console.error('[LoginScreen] Could not load remembered credentials:', error);
+    }
+  };
+
+  // ── Login handler ────────────────────────────────────────
   const handleLogin = async () => {
     if (!email || !password) {
       Alert.alert('Missing fields!', 'Please enter your email and password.');
@@ -34,6 +64,12 @@ export default function LoginScreen({ onLogin, navigation }) {
       const response = await api.login(email, password);
 
       if (response.token) {
+        // Persist or clear credentials based on toggle
+        if (rememberMe) {
+          await AsyncStorage.setItem(REMEMBER_ME_KEY, JSON.stringify({ email, password }));
+        } else {
+          await AsyncStorage.removeItem(REMEMBER_ME_KEY);
+        }
         onLogin({ ...response.user, token: response.token });
       } else {
         Alert.alert('Login failed', response.error || 'Invalid email or password.');
@@ -45,6 +81,7 @@ export default function LoginScreen({ onLogin, navigation }) {
     }
   };
 
+  // ── Render ───────────────────────────────────────────────
   return (
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView
@@ -66,31 +103,76 @@ export default function LoginScreen({ onLogin, navigation }) {
           <Text style={styles.welcomeText}>Welcome Back!</Text>
           <Text style={styles.instructionText}>Sign in to your account</Text>
 
+          {/* Email */}
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Email Address</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="your.email@something.com"
-              placeholderTextColor={theme.colors.textMuted}
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-            />
+            <View style={styles.inputWrapper}>
+              <Ionicons
+                name="mail-outline"
+                size={18}
+                color={theme.colors.textMuted}
+                style={styles.inputIcon}
+              />
+              <TextInput
+                style={styles.inputField}
+                placeholder="your.email@something.com"
+                placeholderTextColor={theme.colors.textMuted}
+                value={email}
+                onChangeText={setEmail}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+            </View>
           </View>
 
+          {/* Password */}
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Password</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="Enter your password"
-              placeholderTextColor={theme.colors.textMuted}
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-            />
+            <View style={styles.inputWrapper}>
+              <Ionicons
+                name="lock-closed-outline"
+                size={18}
+                color={theme.colors.textMuted}
+                style={styles.inputIcon}
+              />
+              <TextInput
+                style={[styles.inputField, { flex: 1 }]}
+                placeholder="Enter your password"
+                placeholderTextColor={theme.colors.textMuted}
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry={!showPassword}
+              />
+              <TouchableOpacity
+                onPress={() => setShowPassword((p) => !p)}
+                style={styles.eyeButton}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <Ionicons
+                  name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                  size={20}
+                  color={theme.colors.textMuted}
+                />
+              </TouchableOpacity>
+            </View>
           </View>
 
+          {/* Remember Me */}
+          <TouchableOpacity
+            style={styles.rememberMeRow}
+            onPress={() => setRememberMe((r) => !r)}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.checkbox, rememberMe && styles.checkboxActive]}>
+              {rememberMe && (
+                <Ionicons name="checkmark" size={13} color={theme.colors.white} />
+              )}
+            </View>
+            <Text style={styles.rememberMeText}>Remember me</Text>
+          </TouchableOpacity>
+
+          {/* Sign In Button */}
           <TouchableOpacity
             style={[styles.loginButton, loading && styles.loginButtonDisabled]}
             onPress={handleLogin}
@@ -127,13 +209,6 @@ export default function LoginScreen({ onLogin, navigation }) {
               <Text style={styles.registerLinkBold}>Create an account</Text>
             </Text>
           </TouchableOpacity>
-
-          {/* Demo Hints */}
-          <View style={styles.demoHints}>
-            <Text style={styles.demoTitle}>Demo accounts</Text>
-            <Text style={styles.demoText}>Admin: admin@ehss.com / 1234</Text>
-            <Text style={styles.demoText}>Guard: guard@ehss.com / 1234</Text>
-          </View>
         </View>
 
         {/* Footer */}
@@ -157,6 +232,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: theme.spacing.lg,
   },
+
+  // ── Logo ──────────────────────────────────────────────────
   logoSection: {
     alignItems: 'center',
     marginBottom: theme.spacing.xl,
@@ -191,6 +268,8 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     marginTop: theme.spacing.sm,
   },
+
+  // ── Card ──────────────────────────────────────────────────
   card: {
     backgroundColor: theme.colors.card,
     borderRadius: theme.radius.lg,
@@ -212,6 +291,8 @@ const styles = StyleSheet.create({
     color: theme.colors.textMuted,
     marginBottom: theme.spacing.lg,
   },
+
+  // ── Inputs ────────────────────────────────────────────────
   inputGroup: {
     marginBottom: theme.spacing.md,
   },
@@ -221,22 +302,62 @@ const styles = StyleSheet.create({
     color: theme.colors.textDark,
     marginBottom: theme.spacing.xs,
   },
-  input: {
+  inputWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: theme.colors.background,
     borderRadius: theme.radius.sm,
     borderWidth: 1,
     borderColor: theme.colors.border,
     paddingHorizontal: theme.spacing.md,
+  },
+  inputIcon: {
+    marginRight: theme.spacing.sm,
+  },
+  inputField: {
+    flex: 1,
     paddingVertical: theme.spacing.sm + 4,
     fontSize: theme.fontSize.body,
     color: theme.colors.textDark,
   },
+  eyeButton: {
+    paddingLeft: theme.spacing.sm,
+    paddingVertical: theme.spacing.sm,
+  },
+
+  // ── Remember Me ───────────────────────────────────────────
+  rememberMeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    marginBottom: theme.spacing.md,
+    marginTop: theme.spacing.xs,
+  },
+  checkbox: {
+    width: 20,
+    height: 20,
+    borderRadius: 4,
+    borderWidth: 2,
+    borderColor: theme.colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: theme.colors.white,
+  },
+  checkboxActive: {
+    backgroundColor: theme.colors.primary,
+    borderColor: theme.colors.primary,
+  },
+  rememberMeText: {
+    fontSize: theme.fontSize.body,
+    color: theme.colors.textDark,
+  },
+
+  // ── Buttons ───────────────────────────────────────────────
   loginButton: {
     backgroundColor: theme.colors.primary,
     borderRadius: theme.radius.sm,
     paddingVertical: theme.spacing.md,
     alignItems: 'center',
-    marginTop: theme.spacing.sm,
   },
   loginButtonDisabled: {
     backgroundColor: theme.colors.textMuted,
@@ -281,7 +402,6 @@ const styles = StyleSheet.create({
   registerLink: {
     alignItems: 'center',
     paddingVertical: theme.spacing.sm,
-    marginBottom: theme.spacing.sm,
   },
   registerLinkText: {
     fontSize: theme.fontSize.small,
@@ -292,24 +412,8 @@ const styles = StyleSheet.create({
     color: theme.colors.primary,
     fontWeight: '700',
   },
-  demoHints: {
-    padding: theme.spacing.md,
-    backgroundColor: theme.colors.lightBlue,
-    borderRadius: theme.radius.sm,
-    borderLeftWidth: 4,
-    borderLeftColor: theme.colors.primary,
-  },
-  demoTitle: {
-    fontSize: theme.fontSize.body,
-    fontWeight: '700',
-    color: theme.colors.primary,
-    marginBottom: theme.spacing.xs,
-  },
-  demoText: {
-    fontSize: theme.fontSize.small,
-    color: theme.colors.textMuted,
-    marginBottom: 2,
-  },
+
+  // ── Footer ────────────────────────────────────────────────
   footer: {
     flexDirection: 'row',
     alignItems: 'center',

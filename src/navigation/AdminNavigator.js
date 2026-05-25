@@ -1,83 +1,67 @@
-import React from 'react';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { Ionicons } from '@expo/vector-icons';
-import { theme } from '../components/theme';
+// ============================================================
+// src/navigation/AppNavigator.js
+// Root navigator. Manages the auth gate and role-based routing.
+//
+// CHANGES:
+//   - Wrapped NavigationContainer in SafeAreaProvider from
+//     react-native-safe-area-context.
+//     All screens can now import SafeAreaView from that package
+//     instead of react-native (which is deprecated).
+// ============================================================
 
-import DashboardScreen from '../screens/admin/DashboardScreen';
-import PeopleScreen from '../screens/admin/PeopleScreen';
-import BatchesScreen from '../screens/admin/BatchesScreen';
-import EntryLogsScreen from '../screens/admin/EntryLogsScreen';
-import AnnouncementsScreen from '../screens/admin/AnnouncementsScreen';
-import SubmissionsScreen from '../screens/admin/SubmissionsScreen';
-import AccountScreen from '../screens/shared/AccountScreen';
+import React, { useState } from 'react';
+import { NavigationContainer } from '@react-navigation/native';
+import { createStackNavigator } from '@react-navigation/stack';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-const Tab = createBottomTabNavigator();
+import LoginScreen      from '../screens/shared/LoginScreen';
+import RegisterScreen   from '../screens/shared/RegisterScreen';
+import GuestLoginScreen from '../screens/shared/GuestLoginScreen';
+import AdminNavigator   from './AdminNavigator';
+import GuardNavigator   from './GuardNavigator';
+import VisitorNavigator from './VisitorNavigator';
 
-export default function AdminNavigator ({ user, onLogout }) {
-  const screenOption = ({ route }) => ({
-    tabBarIcon: ({ focused, color, size }) => {
-      let iconName;
-      if (route.name === 'Dashboard') iconName = focused ? 'grid' : 'grid-outline';
-      if (route.name === 'People') iconName = focused ? 'people' : 'people-outline';
-      if (route.name === 'Batches') iconName = focused ? 'documents' : 'documents-outline';
-      if (route.name === 'Logs') iconName = focused ? 'list' : 'list-outline';
-      if (route.name === 'Announcements') iconName = focused ? 'megaphone' : 'megaphone-outline';
-      if (route.name === 'Account') iconName = focused ? 'person' : 'person-outline';
-      return <Ionicons name={iconName} size={size} color={color} />;
-    },
-    
-    tabBarActiveTintColor: theme.colors.red,
-    tabBarInactiveTintColor: theme.colors.textMuted,
-    tabBarStyle: {
-      backgroundColor: theme.colors.white,
-      borderTopWidth: 0.5,
-      borderTopColor: theme.colors.border,
-    },
+const Stack = createStackNavigator();
 
-    tabBarLabelStyle: {
-      fontSize: 10,
-      fontWeight: '600',
-    },
+// ── Auth Stack ────────────────────────────────────────────────
+// Shown when no user is logged in.
+// onLogin is threaded through so any screen in the stack can
+// trigger the role-based navigator switch.
+function AuthStack({ onLogin }) {
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="Login">
+        {(props) => <LoginScreen {...props} onLogin={onLogin} />}
+      </Stack.Screen>
+      <Stack.Screen name="Register" component={RegisterScreen} />
+      <Stack.Screen name="GuestLogin">
+        {(props) => <GuestLoginScreen {...props} onLogin={onLogin} />}
+      </Stack.Screen>
+    </Stack.Navigator>
+  );
+}
 
-    headerShown: false,
-  });
+// ── Root ─────────────────────────────────────────────────────
+
+export default function AppNavigator() {
+  const [user, setUser] = useState(null);
 
   return (
-    <Tab.Navigator screenOptions={screenOption}>
-      <Tab.Screen
-        name="Dashboard"
-        component={DashboardScreen}
-        initialParams={{user, token:user.token}}
-      />
-      <Tab.Screen
-        name="People"
-        component={PeopleScreen}
-        initialParams={{user, token:user.token}}
-      />
-      <Tab.Screen
-        name="Batches"
-        component={BatchesScreen}
-        initialParams={{user, token:user.token}}
-      />
-      <Tab.Screen
-        name="Logs"
-        component={EntryLogsScreen}
-        initialParams={{user, token:user.token}}
-      />
-      <Tab.Screen
-        name="Announcements"
-        component={AnnouncementsScreen}
-        initialParams={{user, token:user.token}}
-      />
-      <Tab.Screen
-        name="Submissions"
-        component={SubmissionsScreen}
-        initialParams={{user, token:user.token}}
-        options={{ tabBarButton: () => null }}
-      />
-      <Tab.Screen name = "Account">
-        {() => <AccountScreen user = {user} onLogout={onLogout} />}
-      </Tab.Screen>
-    </Tab.Navigator>
+    // SafeAreaProvider must wrap everything so that useSafeAreaInsets()
+    // and SafeAreaView from react-native-safe-area-context work correctly
+    // on all screens, including those inside navigators.
+    <SafeAreaProvider>
+      <NavigationContainer>
+        {!user ? (
+          <AuthStack onLogin={setUser} />
+        ) : (
+          <>
+            {user.role === 'admin'   && <AdminNavigator   user={user} onLogout={() => setUser(null)} />}
+            {user.role === 'guard'   && <GuardNavigator   user={user} onLogout={() => setUser(null)} />}
+            {user.role === 'visitor' && <VisitorNavigator user={user} onLogout={() => setUser(null)} />}
+          </>
+        )}
+      </NavigationContainer>
+    </SafeAreaProvider>
   );
 }

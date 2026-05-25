@@ -1,5 +1,7 @@
 // ============================================================
 // src/navigation/GuardNavigator.js
+// CHANGES:
+//   - Re-added Logs tab (GuardLogsScreen) for cross-investigation
 // ============================================================
 
 import React from 'react';
@@ -19,11 +21,11 @@ export default function GuardNavigator({ user, onLogout }) {
   const screenOptions = ({ route }) => ({
     tabBarIcon: ({ focused, color, size }) => {
       let iconName;
-      if (route.name === 'Scan')          iconName = focused ? 'scan'          : 'scan-outline';
-      if (route.name === 'Search')        iconName = focused ? 'search'        : 'search-outline';
-      if (route.name === 'Logs')          iconName = focused ? 'list'          : 'list-outline';
-      if (route.name === 'Announcements') iconName = focused ? 'megaphone'     : 'megaphone-outline';
-      if (route.name === 'Account')       iconName = focused ? 'person'        : 'person-outline';
+      if (route.name === 'Scan')          iconName = focused ? 'scan'      : 'scan-outline';
+      if (route.name === 'Search')        iconName = focused ? 'search'    : 'search-outline';
+      if (route.name === 'Logs')          iconName = focused ? 'list'      : 'list-outline';
+      if (route.name === 'Announcements') iconName = focused ? 'megaphone' : 'megaphone-outline';
+      if (route.name === 'Account')       iconName = focused ? 'person'    : 'person-outline';
       return <Ionicons name={iconName} size={size} color={color} />;
     },
     tabBarActiveTintColor:   theme.colors.red,

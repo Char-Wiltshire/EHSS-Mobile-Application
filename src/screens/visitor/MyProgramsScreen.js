@@ -1,7 +1,16 @@
 // ============================================================
 // src/screens/visitor/MyProgramsScreen.js
-// BUG FIX: All person_id comparisons now use user.person_id
-// (integer from people table), not user.id (UUID from app_users).
+//
+// CHANGES FROM PREVIOUS VERSION:
+//   1. QR LOCK — if an active (non-expired) QR already exists
+//      for an orientation, the Watch/Resume button is hidden and
+//      replaced with a "QR Active" badge. When that QR expires,
+//      the button reappears and the visitor can redo the orientation.
+//   2. FACE GATE — before the video modal opens, FaceCaptureModal
+//      is shown. The result ({ companions, photoUrl }) is stored in
+//      AsyncStorage for the session and passed into the submission
+//      so it flows through to the QR code and entry log.
+//   3. All previous bug fixes (person_id integer vs UUID) preserved.
 // ============================================================
 
 import React, { useEffect, useState, useRef } from 'react';
@@ -10,35 +19,45 @@ import {
   Text,
   ScrollView,
   StyleSheet,
-  SafeAreaView,
   TouchableOpacity,
   Modal,
   Alert,
   ActivityIndicator,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import YoutubePlayer from 'react-native-youtube-iframe';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../../components/theme';
 import { api } from '../../data/api';
+import FaceCaptureModal from '../../components/FaceCaptureModal';
 
 export default function MyProgramsScreen({ route }) {
   const user = route.params?.user;
 
-  const [submissions,          setSubmissions]          = useState([]);
-  const [orientations,         setOrientations]         = useState([]);
-  const [loading,              setLoading]              = useState(true);
-  const [selectedOrientation,  setSelectedOrientation]  = useState(null);
-  const [videoProgress,        setVideoProgress]        = useState(0);
-  const [videoDuration,        setVideoDuration]        = useState(0);
-  const [isPlaying,            setIsPlaying]            = useState(false);
-  const [hasCompleted,         setHasCompleted]         = useState(false);
-  const [hasAcknowledged,      setHasAcknowledged]      = useState(false);
-  const [isConnected,          setIsConnected]          = useState(true);
+  const [submissions,         setSubmissions]         = useState([]);
+  const [orientations,        setOrientations]        = useState([]);
+  const [activeQRMap,         setActiveQRMap]         = useState({});  // { [orientationId]: qrRecord }
+  const [loading,             setLoading]             = useState(true);
+  const [selectedOrientation, setSelectedOrientation] = useState(null);
+  const [videoProgress,       setVideoProgress]       = useState(0);
+  const [videoDuration,       setVideoDuration]       = useState(0);
+  const [isPlaying,           setIsPlaying]           = useState(false);
+  const [hasCompleted,        setHasCompleted]        = useState(false);
+  const [hasAcknowledged,     setHasAcknowledged]     = useState(false);
+  const [isConnected,         setIsConnected]         = useState(true);
+
+  // ── Face capture state ────────────────────────────────────
+  // pendingOrientation: the orientation waiting for face capture
+  const [faceCaptureVisible,  setFaceCaptureVisible]  = useState(false);
+  const [pendingOrientation,  setPendingOrientation]  = useState(null);
+  // captureCache: { [orientationId]: { companions, photoUrl } }
+  const [captureCache,        setCaptureCache]        = useState({});
 
   const progressIntervalRef = useRef(null);
 
+  // ── Lifecycle ─────────────────────────────────────────────
   useEffect(() => {
     fetchData();
 
@@ -52,66 +71,59 @@ export default function MyProgramsScreen({ route }) {
     };
   }, []);
 
+  // ── Data fetch ────────────────────────────────────────────
   const fetchData = async () => {
     try {
-      const [submissionsData, orientationsData] = await Promise.all([
+      const [submissionsData, orientationsData, qrData] = await Promise.all([
         api.getSubmissions(user.token),
         api.getOrientation(user.token),
+        api.getQRCodes(user.person_id, user.token),  // only non-expired QRs
       ]);
 
-      // ── FIX: filter by person_id (integer), NOT user.id (UUID) ──
       const mySubmissions = submissionsData.filter(
         (s) => s.person_id === user.person_id
       );
       setSubmissions(mySubmissions);
       setOrientations(orientationsData);
+
+      // Build a map of orientationId → active QR record for fast lookup
+      const qrMap = {};
+      qrData.forEach((qr) => {
+        qrMap[qr.orientation_id] = qr;
+      });
+      setActiveQRMap(qrMap);
     } catch (error) {
-      console.error('Error fetching data:', error);
+      console.error('MyProgramsScreen: fetchData error:', error);
       if (isConnected) Alert.alert('Error', 'Could not load orientations');
     } finally {
       setLoading(false);
     }
   };
 
-  const getSubmissionStatus = (orientationId) => {
-    const submission = submissions.find((s) => s.orientation_id === orientationId);
-    return submission?.status || 'not_started';
-  };
+  // ── Helpers ───────────────────────────────────────────────
+  const getSubmission = (orientationId) =>
+    submissions.find((s) => s.orientation_id === orientationId);
 
-  const getSubmissionProgress = (orientationId) => {
-    const submission = submissions.find((s) => s.orientation_id === orientationId);
-    return submission?.video_progress || 0;
-  };
+  const getSubmissionStatus = (orientationId) =>
+    getSubmission(orientationId)?.status || 'not_started';
+
+  const getSubmissionProgress = (orientationId) =>
+    getSubmission(orientationId)?.video_progress || 0;
+
+  const hasActiveQR = (orientationId) => !!activeQRMap[orientationId];
 
   const extractYouTubeId = (url) => {
     const regExp = /^.*((youtu.be\/)|(v\/)|(\/u\/\w\/)|(embed\/)|(watch\?))\??v?=?([^#&?]*).*/;
-    const match = url?.match(regExp);
+    const match  = url?.match(regExp);
     return match && match[7].length === 11 ? match[7] : null;
-  };
-
-  const handleWatchVideo = async (orientation) => {
-    const status = getSubmissionStatus(orientation.id);
-
-    if (status === 'approved') {
-      Alert.alert('Already Completed', 'You have already completed this orientation.');
-      return;
-    }
-
-    setSelectedOrientation(orientation);
-    const savedProgress = await loadProgress(orientation.id);
-    setVideoProgress(savedProgress);
-    setHasCompleted(savedProgress >= 95);
-    setHasAcknowledged(false);
-    setIsPlaying(true);
   };
 
   const loadProgress = async (orientationId) => {
     try {
-      const key = `orientation_progress_${user.person_id}_${orientationId}`;
-      const saved = await AsyncStorage.getItem(key);
+      const key    = `orientation_progress_${user.person_id}_${orientationId}`;
+      const saved  = await AsyncStorage.getItem(key);
       return saved ? parseFloat(saved) : 0;
-    } catch (error) {
-      console.error('Error loading progress:', error);
+    } catch {
       return 0;
     }
   };
@@ -120,16 +132,112 @@ export default function MyProgramsScreen({ route }) {
     try {
       const key = `orientation_progress_${user.person_id}_${orientationId}`;
       await AsyncStorage.setItem(key, progress.toString());
-    } catch (error) {
-      console.error('Error saving progress:', error);
+    } catch (err) {
+      console.error('MyProgramsScreen: saveProgress error:', err);
     }
   };
 
+  // ── AsyncStorage key for capture cache ───────────────────
+  const captureCacheKey = (orientationId) =>
+    `face_capture_${user.person_id}_${orientationId}`;
+
+  const loadCaptureCache = async (orientationId) => {
+    // Check in-memory first
+    if (captureCache[orientationId]) return captureCache[orientationId];
+    try {
+      const raw = await AsyncStorage.getItem(captureCacheKey(orientationId));
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        setCaptureCache((prev) => ({ ...prev, [orientationId]: parsed }));
+        return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return null;
+  };
+
+  const saveCaptureCache = async (orientationId, captureResult) => {
+    setCaptureCache((prev) => ({ ...prev, [orientationId]: captureResult }));
+    try {
+      await AsyncStorage.setItem(
+        captureCacheKey(orientationId),
+        JSON.stringify(captureResult)
+      );
+    } catch (err) {
+      console.error('MyProgramsScreen: saveCaptureCache error:', err);
+    }
+  };
+
+  const clearCaptureCache = async (orientationId) => {
+    setCaptureCache((prev) => {
+      const next = { ...prev };
+      delete next[orientationId];
+      return next;
+    });
+    try {
+      await AsyncStorage.removeItem(captureCacheKey(orientationId));
+    } catch {
+      // ignore
+    }
+  };
+
+  // ── Watch button tapped ───────────────────────────────────
+  // Step 1: check if face capture is needed; if cached skip to video.
+  const handleWatchVideo = async (orientation) => {
+    const status = getSubmissionStatus(orientation.id);
+
+    if (status === 'approved') {
+      Alert.alert('Already Completed', 'You have already completed this orientation.');
+      return;
+    }
+
+    // Check for cached face capture result for this orientation
+    const cached = await loadCaptureCache(orientation.id);
+    if (cached) {
+      // Already captured — go straight to video
+      openVideoModal(orientation);
+    } else {
+      // Need face capture first
+      setPendingOrientation(orientation);
+      setFaceCaptureVisible(true);
+    }
+  };
+
+  // ── Face capture complete ─────────────────────────────────
+  const handleFaceCaptureComplete = async ({ companions, photoUrl }) => {
+    setFaceCaptureVisible(false);
+    if (!pendingOrientation) return;
+
+    // Persist for this orientation so the next Watch skips the gate
+    await saveCaptureCache(pendingOrientation.id, { companions, photoUrl });
+
+    // Open video
+    openVideoModal(pendingOrientation);
+    setPendingOrientation(null);
+  };
+
+  const handleFaceCaptureClose = () => {
+    setFaceCaptureVisible(false);
+    setPendingOrientation(null);
+  };
+
+  // ── Open video modal ──────────────────────────────────────
+  const openVideoModal = async (orientation) => {
+    setSelectedOrientation(orientation);
+    const savedProgress = await loadProgress(orientation.id);
+    setVideoProgress(savedProgress);
+    setHasCompleted(savedProgress >= 95);
+    setHasAcknowledged(false);
+    setIsPlaying(true);
+  };
+
+  // ── Video player events ───────────────────────────────────
   const onStateChange = (state) => {
     if (state === 'ended') {
       setHasCompleted(true);
       setVideoProgress(100);
-      saveProgress(selectedOrientation.id, 100);
+      if (selectedOrientation) saveProgress(selectedOrientation.id, 100);
     }
   };
 
@@ -153,6 +261,7 @@ export default function MyProgramsScreen({ route }) {
     }
   }, [selectedOrientation, isPlaying, videoProgress]);
 
+  // ── Acknowledge ───────────────────────────────────────────
   const handleAcknowledge = async () => {
     if (!hasCompleted) {
       Alert.alert('Not Yet Complete', 'Please finish watching the video first.');
@@ -170,7 +279,11 @@ export default function MyProgramsScreen({ route }) {
     setHasAcknowledged(true);
 
     try {
-      // ── FIX: match by both orientation_id AND person_id ──
+      // Retrieve face capture data for this orientation
+      const captureData = await loadCaptureCache(selectedOrientation.id);
+      const companions  = captureData?.companions  || [user.name];
+      const photoUrl    = captureData?.photoUrl    || null;
+
       const existingSubmission = submissions.find(
         (s) => s.orientation_id === selectedOrientation.id && s.person_id === user.person_id
       );
@@ -178,11 +291,10 @@ export default function MyProgramsScreen({ route }) {
       if (existingSubmission) {
         await api.completeOrientationSubmission(
           existingSubmission.id,
-          { videoWatched: true, videoProgress: 100 },
+          { videoWatched: true, videoProgress: 100, companions, photoUrl },
           user.token
         );
       } else {
-        // ── FIX: use person_id (integer), NOT user.id (UUID) ──
         await api.createOrientationSubmission(
           {
             personId:      user.person_id,
@@ -190,14 +302,18 @@ export default function MyProgramsScreen({ route }) {
             videoWatched:  true,
             videoProgress: 100,
             status:        'pending',
+            companions,
+            photoUrl,
           },
           user.token
         );
       }
 
-      // Clear saved local progress
-      const key = `orientation_progress_${user.person_id}_${selectedOrientation.id}`;
-      await AsyncStorage.removeItem(key);
+      // Clear local progress — no longer needed
+      const progressKey = `orientation_progress_${user.person_id}_${selectedOrientation.id}`;
+      await AsyncStorage.removeItem(progressKey);
+      // NOTE: capture cache is intentionally kept so re-Watch (if QR expires)
+      // does NOT ask for a new photo until the cache is cleared on QR expiry.
 
       Alert.alert(
         'Orientation Complete! 🎉',
@@ -212,12 +328,13 @@ export default function MyProgramsScreen({ route }) {
         }]
       );
     } catch (error) {
-      console.error('Error submitting completion:', error);
+      console.error('MyProgramsScreen: handleAcknowledge error:', error);
       Alert.alert('Error', 'Could not submit completion. Please try again.');
       setHasAcknowledged(false);
     }
   };
 
+  // ── Close video modal ─────────────────────────────────────
   const closeVideoModal = async () => {
     if (selectedOrientation && videoProgress > 0) {
       await saveProgress(selectedOrientation.id, videoProgress);
@@ -241,6 +358,7 @@ export default function MyProgramsScreen({ route }) {
     );
   };
 
+  // ── Status helpers ────────────────────────────────────────
   const getStatusColor = (status) => {
     switch (status) {
       case 'approved': return theme.colors.green;
@@ -268,6 +386,7 @@ export default function MyProgramsScreen({ route }) {
     }
   };
 
+  // ── Loading screen ────────────────────────────────────────
   if (loading) {
     return (
       <SafeAreaView style={styles.safe}>
@@ -282,6 +401,7 @@ export default function MyProgramsScreen({ route }) {
     );
   }
 
+  // ── Main render ───────────────────────────────────────────
   return (
     <SafeAreaView style={styles.safe}>
       {!isConnected && (
@@ -307,8 +427,9 @@ export default function MyProgramsScreen({ route }) {
           </View>
         ) : (
           orientations.map((orientation) => {
-            const status   = getSubmissionStatus(orientation.id);
-            const progress = getSubmissionProgress(orientation.id);
+            const status      = getSubmissionStatus(orientation.id);
+            const progress    = getSubmissionProgress(orientation.id);
+            const qrIsActive  = hasActiveQR(orientation.id);
 
             return (
               <View key={orientation.id} style={styles.orientationCard}>
@@ -324,7 +445,7 @@ export default function MyProgramsScreen({ route }) {
                   </View>
                 </View>
 
-                {progress > 0 && progress < 100 && (
+                {progress > 0 && progress < 100 && !qrIsActive && (
                   <View style={styles.progressContainer}>
                     <View style={styles.progressBar}>
                       <View style={[styles.progressFill, { width: `${progress}%` }]} />
@@ -334,16 +455,27 @@ export default function MyProgramsScreen({ route }) {
                 )}
 
                 <View style={styles.orientationFooter}>
-                  <View
-                    style={[styles.statusBadge, { backgroundColor: getStatusColor(status) + '20' }]}
-                  >
+                  <View style={[styles.statusBadge, { backgroundColor: getStatusColor(status) + '20' }]}>
                     <Ionicons name={getStatusIcon(status)} size={16} color={getStatusColor(status)} />
                     <Text style={[styles.statusText, { color: getStatusColor(status) }]}>
                       {getStatusText(status)}
                     </Text>
                   </View>
 
-                  {status !== 'approved' && (
+                  {/* ── QR Active Lock ─────────────────────────────
+                      When there is a non-expired QR for this
+                      orientation, hide the Watch button and show
+                      a lock badge instead. The visitor regains
+                      access once the QR expires (getQRCodes only
+                      returns non-expired rows, so activeQRMap will
+                      no longer have this orientationId).
+                  ─────────────────────────────────────────────── */}
+                  {qrIsActive ? (
+                    <View style={styles.qrActiveBadge}>
+                      <Ionicons name="qr-code" size={16} color={theme.colors.green} />
+                      <Text style={styles.qrActiveBadgeText}>QR Active</Text>
+                    </View>
+                  ) : status !== 'approved' ? (
                     <TouchableOpacity
                       style={styles.watchButton}
                       onPress={() => handleWatchVideo(orientation)}
@@ -353,7 +485,7 @@ export default function MyProgramsScreen({ route }) {
                         {progress > 0 ? 'Resume' : 'Watch'}
                       </Text>
                     </TouchableOpacity>
-                  )}
+                  ) : null}
                 </View>
               </View>
             );
@@ -361,7 +493,15 @@ export default function MyProgramsScreen({ route }) {
         )}
       </ScrollView>
 
-      {/* Video Modal */}
+      {/* ── Face Capture Modal ─────────────────────────────── */}
+      <FaceCaptureModal
+        visible={faceCaptureVisible}
+        user={user}
+        onComplete={handleFaceCaptureComplete}
+        onClose={handleFaceCaptureClose}
+      />
+
+      {/* ── Video Modal ───────────────────────────────────── */}
       <Modal
         visible={!!selectedOrientation}
         animationType="slide"
@@ -450,6 +590,7 @@ export default function MyProgramsScreen({ route }) {
   );
 }
 
+// ── Styles ────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
@@ -590,6 +731,21 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSize.small,
     fontWeight: '600',
   },
+  // QR active lock badge
+  qrActiveBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: theme.colors.green + '20',
+    paddingHorizontal: theme.spacing.sm,
+    paddingVertical: 6,
+    borderRadius: theme.radius.sm,
+  },
+  qrActiveBadgeText: {
+    fontSize: theme.fontSize.small,
+    fontWeight: '700',
+    color: theme.colors.green,
+  },
   watchButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -604,6 +760,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: theme.colors.white,
   },
+  // Video modal
   modalSafe: {
     flex: 1,
     backgroundColor: theme.colors.background,

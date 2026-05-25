@@ -12,7 +12,10 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "EHSS needs camera access for orientation verification."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -20,12 +23,37 @@
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
-      }
+      },
+      "permissions": [
+        "android.permission.CAMERA"
+      ],
+      "package": "com.mikeynikey.ehssapp"
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-    ]
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
+        }
+      ],
+      "expo-camera",
+      [
+        "react-native-vision-camera",
+        {
+          "cameraPermissionText": "EHSS needs camera access for orientation verification."
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "8bd73199-558a-42a1-830d-8f7ff503e285"
+      }
+    },
+    "owner": "mikeynikey"
   }
 }
