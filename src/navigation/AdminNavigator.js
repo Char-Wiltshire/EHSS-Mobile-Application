@@ -1,67 +1,99 @@
 // ============================================================
-// src/navigation/AppNavigator.js
-// Root navigator. Manages the auth gate and role-based routing.
+// src/navigation/AdminNavigator.js
+// Bottom tab navigator for admin users.
 //
-// CHANGES:
-//   - Wrapped NavigationContainer in SafeAreaProvider from
-//     react-native-safe-area-context.
-//     All screens can now import SafeAreaView from that package
-//     instead of react-native (which is deprecated).
+// Tabs (in order):
+//   Dashboard  → DashboardScreen   (overview + quick actions)
+//   Approvals  → ApprovalsScreen   (pending submission reviews)
+//   Batches    → BatchesScreen     (training batch management)
+//   People     → PeopleScreen      (people directory)
+//   Logs       → EntryLogsScreen   (plant entry logs)
+//   Announcements → AnnouncementsScreen
+//   Account    → AccountScreen
+//
+// NOTE: Tab names "Approvals" and "Logs" must match exactly
+// the strings used in DashboardScreen:
+//   navigation.navigate('Approvals')
+//   navigation.navigate('Logs')
 // ============================================================
 
-import React, { useState } from 'react';
-import { NavigationContainer } from '@react-navigation/native';
-import { createStackNavigator } from '@react-navigation/stack';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import React from 'react';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { Ionicons } from '@expo/vector-icons';
+import { theme } from '../components/theme';
 
-import LoginScreen      from '../screens/shared/LoginScreen';
-import RegisterScreen   from '../screens/shared/RegisterScreen';
-import GuestLoginScreen from '../screens/shared/GuestLoginScreen';
-import AdminNavigator   from './AdminNavigator';
-import GuardNavigator   from './GuardNavigator';
-import VisitorNavigator from './VisitorNavigator';
+import DashboardScreen     from '../screens/admin/DashboardScreen';
+import ApprovalsScreen     from '../screens/admin/ApprovalsScreen';
+import BatchesScreen       from '../screens/admin/BatchesScreen';
+import PeopleScreen        from '../screens/admin/PeopleScreen';
+import EntryLogsScreen     from '../screens/admin/EntryLogsScreen';
+import AnnouncementsScreen from '../screens/admin/AnnouncementsScreen';
+import AccountScreen       from '../screens/shared/AccountScreen';
 
-const Stack = createStackNavigator();
+const Tab = createBottomTabNavigator();
 
-// ── Auth Stack ────────────────────────────────────────────────
-// Shown when no user is logged in.
-// onLogin is threaded through so any screen in the stack can
-// trigger the role-based navigator switch.
-function AuthStack({ onLogin }) {
+export default function AdminNavigator({ user, onLogout }) {
+  const screenOptions = ({ route }) => ({
+    tabBarIcon: ({ focused, color, size }) => {
+      let iconName;
+      if (route.name === 'Dashboard')     iconName = focused ? 'grid'       : 'grid-outline';
+      if (route.name === 'Approvals')     iconName = focused ? 'checkmark-circle' : 'checkmark-circle-outline';
+      if (route.name === 'Batches')       iconName = focused ? 'people'     : 'people-outline';
+      if (route.name === 'People')        iconName = focused ? 'person'     : 'person-outline';
+      if (route.name === 'Logs')          iconName = focused ? 'list'       : 'list-outline';
+      if (route.name === 'Announcements') iconName = focused ? 'megaphone'  : 'megaphone-outline';
+      if (route.name === 'Account')       iconName = focused ? 'settings'   : 'settings-outline';
+      return <Ionicons name={iconName} size={size} color={color} />;
+    },
+    tabBarActiveTintColor:   theme.colors.primary,
+    tabBarInactiveTintColor: theme.colors.textMuted,
+    tabBarStyle: {
+      backgroundColor: theme.colors.white,
+      borderTopWidth: 0.5,
+      borderTopColor: theme.colors.border,
+    },
+    tabBarLabelStyle: {
+      fontSize: 10,
+      fontWeight: '600',
+    },
+    headerShown: false,
+  });
+
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="Login">
-        {(props) => <LoginScreen {...props} onLogin={onLogin} />}
-      </Stack.Screen>
-      <Stack.Screen name="Register" component={RegisterScreen} />
-      <Stack.Screen name="GuestLogin">
-        {(props) => <GuestLoginScreen {...props} onLogin={onLogin} />}
-      </Stack.Screen>
-    </Stack.Navigator>
-  );
-}
-
-// ── Root ─────────────────────────────────────────────────────
-
-export default function AppNavigator() {
-  const [user, setUser] = useState(null);
-
-  return (
-    // SafeAreaProvider must wrap everything so that useSafeAreaInsets()
-    // and SafeAreaView from react-native-safe-area-context work correctly
-    // on all screens, including those inside navigators.
-    <SafeAreaProvider>
-      <NavigationContainer>
-        {!user ? (
-          <AuthStack onLogin={setUser} />
-        ) : (
-          <>
-            {user.role === 'admin'   && <AdminNavigator   user={user} onLogout={() => setUser(null)} />}
-            {user.role === 'guard'   && <GuardNavigator   user={user} onLogout={() => setUser(null)} />}
-            {user.role === 'visitor' && <VisitorNavigator user={user} onLogout={() => setUser(null)} />}
-          </>
-        )}
-      </NavigationContainer>
-    </SafeAreaProvider>
+    <Tab.Navigator screenOptions={screenOptions}>
+      <Tab.Screen
+        name="Dashboard"
+        component={DashboardScreen}
+        initialParams={{ user, token: user.token }}
+      />
+      <Tab.Screen
+        name="Approvals"
+        component={ApprovalsScreen}
+        initialParams={{ user, token: user.token }}
+      />
+      <Tab.Screen
+        name="Batches"
+        component={BatchesScreen}
+        initialParams={{ user, token: user.token }}
+      />
+      <Tab.Screen
+        name="People"
+        component={PeopleScreen}
+        initialParams={{ user, token: user.token }}
+      />
+      <Tab.Screen
+        name="Logs"
+        component={EntryLogsScreen}
+        initialParams={{ user, token: user.token }}
+      />
+      <Tab.Screen
+        name="Announcements"
+        component={AnnouncementsScreen}
+        initialParams={{ user, token: user.token }}
+      />
+      <Tab.Screen name="Account">
+        {() => <AccountScreen user={user} onLogout={onLogout} />}
+      </Tab.Screen>
+    </Tab.Navigator>
   );
 }

@@ -1,11 +1,18 @@
 // ============================================================
 // src/navigation/AppNavigator.js
 // Root navigator. Manages the auth gate and role-based routing.
+//
+// CHANGES:
+//   - Wrapped NavigationContainer in SafeAreaProvider from
+//     react-native-safe-area-context.
+//     All screens can now import SafeAreaView from that package
+//     instead of react-native (which is deprecated).
 // ============================================================
 
 import React, { useState } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import LoginScreen      from '../screens/shared/LoginScreen';
 import RegisterScreen   from '../screens/shared/RegisterScreen';
@@ -40,16 +47,21 @@ export default function AppNavigator() {
   const [user, setUser] = useState(null);
 
   return (
-    <NavigationContainer>
-      {!user ? (
-        <AuthStack onLogin={setUser} />
-      ) : (
-        <>
-          {user.role === 'admin'   && <AdminNavigator   user={user} onLogout={() => setUser(null)} />}
-          {user.role === 'guard'   && <GuardNavigator   user={user} onLogout={() => setUser(null)} />}
-          {user.role === 'visitor' && <VisitorNavigator user={user} onLogout={() => setUser(null)} />}
-        </>
-      )}
-    </NavigationContainer>
+    // SafeAreaProvider must wrap everything so that useSafeAreaInsets()
+    // and SafeAreaView from react-native-safe-area-context work correctly
+    // on all screens, including those inside navigators.
+    <SafeAreaProvider>
+      <NavigationContainer>
+        {!user ? (
+          <AuthStack onLogin={setUser} />
+        ) : (
+          <>
+            {user.role === 'admin'   && <AdminNavigator   user={user} onLogout={() => setUser(null)} />}
+            {user.role === 'guard'   && <GuardNavigator   user={user} onLogout={() => setUser(null)} />}
+            {user.role === 'visitor' && <VisitorNavigator user={user} onLogout={() => setUser(null)} />}
+          </>
+        )}
+      </NavigationContainer>
+    </SafeAreaProvider>
   );
 }
