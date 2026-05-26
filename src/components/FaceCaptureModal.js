@@ -63,6 +63,7 @@ import {
 } from 'react-native-vision-camera';
 import { useFaceDetector } from 'react-native-vision-camera-face-detector';
 import { theme } from './theme';
+import { runOnJS } from 'react-native-reanimated';
 import { supabase } from '../data/supabase';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
