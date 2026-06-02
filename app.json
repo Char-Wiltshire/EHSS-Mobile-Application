@@ -3,6 +3,7 @@
     "name": "ehss-app",
     "slug": "ehss-app",
     "version": "1.0.0",
+    "scheme": "ehssapp",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -34,6 +35,7 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      "expo-router",
       [
         "expo-build-properties",
         {
