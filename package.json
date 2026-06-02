@@ -1,7 +1,7 @@
 {
   "name": "ehss-app",
   "version": "1.0.0",
-  "main": "index.js",
+  "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",
     "android": "expo run:android",
@@ -20,7 +20,10 @@
     "expo-av": "^16.0.8",
     "expo-build-properties": "~55.0.14",
     "expo-camera": "~55.0.18",
+    "expo-constants": "~55.0.16",
     "expo-dev-client": "~55.0.35",
+    "expo-linking": "~55.0.15",
+    "expo-router": "~55.0.16",
     "expo-status-bar": "~55.0.6",
     "prettier-plugin-tailwindcss": "^0.8.0",
     "react": "19.2.0",
