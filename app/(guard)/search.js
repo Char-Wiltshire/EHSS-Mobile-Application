@@ -1,4 +1,4 @@
-// ============================================================
+﻿// ============================================================
 // app/(guard)/search.js
 // Guard "Search" tab — server-side paginated people search with
 // a person-detail modal that surfaces clearance status and lets
@@ -20,16 +20,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { theme } from '../../src/components/theme';
+import { theme } from '../../src/theme';
 import { api } from '../../src/data/api';
 import { useAuth } from '../../src/auth/AuthContext';
-
-const TYPE_COLORS = {
-  employee:   theme.colors.primary,
-  contractor: '#E4A000',
-  visitor:    theme.colors.green,
-};
-const getTypeColor = (type) => TYPE_COLORS[type] || theme.colors.textMuted;
+import { getInitials } from '../../src/utils/format';
+import { personTypeColor, submissionStatus } from '../../src/utils/status';
 
 export default function SearchScreen() {
   const { user } = useAuth();
@@ -147,27 +142,15 @@ export default function SearchScreen() {
   const hasApprovedSubmission = personSubmissions.some((s) => s.status === 'approved');
   const pendingCount          = personSubmissions.filter((s) => s.status === 'pending').length;
 
-  const getInitials = (name) => {
-    if (!name) return '?';
-    return name.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2);
-  };
-
-  const getStatusColor = (status) => {
-    switch (status) {
-      case 'approved': return theme.colors.green;
-      case 'pending':  return '#E4A000';
-      case 'rejected': return theme.colors.red;
-      default:         return theme.colors.textMuted;
-    }
-  };
+  const getStatusColor = (status) => submissionStatus(status).color;
 
   const renderPerson = ({ item: person }) => (
     <TouchableOpacity
       style={styles.personCard}
       onPress={() => viewPersonDetails(person)}
     >
-      <View style={[styles.avatar, { backgroundColor: getTypeColor(person.type) + '20' }]}>
-        <Text style={[styles.avatarText, { color: getTypeColor(person.type) }]}>
+      <View style={[styles.avatar, { backgroundColor: personTypeColor(person.type) + '20' }]}>
+        <Text style={[styles.avatarText, { color: personTypeColor(person.type) }]}>
           {getInitials(person.name)}
         </Text>
       </View>
@@ -184,8 +167,8 @@ export default function SearchScreen() {
       </View>
 
       <View style={styles.personRight}>
-        <View style={[styles.typeBadge, { backgroundColor: getTypeColor(person.type) + '20' }]}>
-          <Text style={[styles.typeText, { color: getTypeColor(person.type) }]}>
+        <View style={[styles.typeBadge, { backgroundColor: personTypeColor(person.type) + '20' }]}>
+          <Text style={[styles.typeText, { color: personTypeColor(person.type) }]}>
             {person.type}
           </Text>
         </View>
@@ -319,14 +302,14 @@ export default function SearchScreen() {
                 )}
 
                 <View style={styles.personDetailCard}>
-                  <View style={[styles.avatarLarge, { backgroundColor: getTypeColor(selectedPerson.type) + '20' }]}>
-                    <Text style={[styles.avatarLargeText, { color: getTypeColor(selectedPerson.type) }]}>
+                  <View style={[styles.avatarLarge, { backgroundColor: personTypeColor(selectedPerson.type) + '20' }]}>
+                    <Text style={[styles.avatarLargeText, { color: personTypeColor(selectedPerson.type) }]}>
                       {getInitials(selectedPerson.name)}
                     </Text>
                   </View>
                   <Text style={styles.personDetailName}>{selectedPerson.name}</Text>
-                  <View style={[styles.personDetailTypeBadge, { backgroundColor: getTypeColor(selectedPerson.type) + '20' }]}>
-                    <Text style={[styles.personDetailTypeText, { color: getTypeColor(selectedPerson.type) }]}>
+                  <View style={[styles.personDetailTypeBadge, { backgroundColor: personTypeColor(selectedPerson.type) + '20' }]}>
+                    <Text style={[styles.personDetailTypeText, { color: personTypeColor(selectedPerson.type) }]}>
                       {selectedPerson.type}
                     </Text>
                   </View>
@@ -452,7 +435,7 @@ const styles = StyleSheet.create({
   },
   headerSub: {
     fontSize: theme.fontSize.small,
-    color: '#B5D4F4',
+    color: theme.colors.headerSub,
     marginTop: 2,
   },
   searchContainer: {
@@ -767,7 +750,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.textMuted,
   },
   manualEntryButtonWarning: {
-    backgroundColor: '#E4A000',
+    backgroundColor: theme.colors.pending,
   },
   manualEntryText: {
     fontSize: theme.fontSize.body,

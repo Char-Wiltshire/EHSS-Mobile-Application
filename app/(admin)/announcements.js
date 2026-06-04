@@ -1,10 +1,8 @@
+﻿// ============================================================
 // app/(admin)/announcements.js
-// ============================================================
-// CHANGES FROM PREVIOUS VERSION:
-//   - Added pull-to-refresh via RefreshControl.
-//   - Loading overlay suppressed during refresh
-//     (loading && !refreshing guard).
-//   - All other logic and styles preserved exactly.
+// Admin "Announcements" tab — create, list, and delete
+// company-wide announcements. Pull-to-refresh, admin-gated
+// create/delete affordances.
 // ============================================================
 
 import React, { useEffect, useState, useCallback } from 'react';
@@ -22,7 +20,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { theme } from '../../src/components/theme';
+import { theme } from '../../src/theme';
 import { api } from '../../src/data/api';
 import { useAuth } from '../../src/auth/AuthContext';
 
@@ -74,7 +72,7 @@ export default function Announcements() {
     }
     try {
       await api.createAnnouncement(
-        { title: formData.title.trim(), body: formData.body.trim(), createdBy: user.id },
+        { title: formData.title.trim(), body: formData.body.trim(), createdBy: user?.id },
         token
       );
       Alert.alert('Success', 'Announcement posted successfully.');
@@ -268,7 +266,7 @@ const styles = StyleSheet.create({
   safe:                   { flex: 1, backgroundColor: theme.colors.background },
   header:                 { backgroundColor: theme.colors.primary, paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.lg, paddingBottom: theme.spacing.md },
   headerTitle:            { fontSize: theme.fontSize.heading, fontWeight: '700', color: theme.colors.white },
-  headerSub:              { fontSize: theme.fontSize.small, color: '#B5D4F4', marginTop: 2 },
+  headerSub:              { fontSize: theme.fontSize.small, color: theme.colors.headerSub, marginTop: 2 },
   body:                   { flex: 1, padding: theme.spacing.md },
   loadingContainer:       { flex: 1, alignItems: 'center', justifyContent: 'center', gap: theme.spacing.md },
   loadingText:            { fontSize: theme.fontSize.body, color: theme.colors.textMuted },

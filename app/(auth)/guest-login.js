@@ -1,4 +1,4 @@
-// ============================================================
+﻿// ============================================================
 // app/(auth)/guest-login.js
 // Walk-in guest sign-in — no password required.
 // Looks up or creates a people row, then gives a visitor session.
@@ -19,7 +19,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { theme } from '../../src/components/theme';
+import { theme } from '../../src/theme';
 import { api } from '../../src/data/api';
 import { useAuth } from '../../src/auth/AuthContext';
 
@@ -188,7 +188,7 @@ const styles = StyleSheet.create({
   },
   headerSub: {
     fontSize: theme.fontSize.small,
-    color: '#B5D4F4',
+    color: theme.colors.headerSub,
     marginTop: 2,
   },
   body: {

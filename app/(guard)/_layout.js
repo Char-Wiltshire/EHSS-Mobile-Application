@@ -1,14 +1,13 @@
-// ============================================================
+﻿// ============================================================
 // app/(guard)/_layout.js
 // Bottom tab navigator for guard users:
 //   index (Scan) | Search | Logs | Account
-// Replaces src/navigation/GuardNavigator.js.
 // ============================================================
 
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { theme } from '../../src/components/theme';
+import { theme } from '../../src/theme';
 
 const icon = (name) => ({ color, size, focused }) => (
   <Ionicons

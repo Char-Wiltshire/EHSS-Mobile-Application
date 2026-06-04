@@ -1,4 +1,4 @@
-// ============================================================
+﻿// ============================================================
 // app/(visitor)/calendar.js
 // Visitor "Calendar" tab — unified timeline of orientation
 // submissions, entry logs, and visit requests. Includes a FAB
@@ -20,27 +20,10 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { theme } from '../../src/components/theme';
+import { theme } from '../../src/theme';
 import { api } from '../../src/data/api';
 import { useAuth } from '../../src/auth/AuthContext';
-
-const VISIT_STATUS = {
-  pending: {
-    color: '#E4A000',
-    icon:  'time-outline',
-    label: 'Pending Review',
-  },
-  confirmed: {
-    color: theme.colors.green,
-    icon:  'checkmark-circle',
-    label: 'Confirmed',
-  },
-  cancelled: {
-    color: theme.colors.red,
-    icon:  'close-circle',
-    label: 'Cancelled',
-  },
-};
+import { submissionStatus, visitStatus } from '../../src/utils/status';
 
 const todayISO = () => {
   const d   = new Date();
@@ -112,19 +95,22 @@ export default function CalendarScreen() {
         sourceId:    log.id,
       }));
 
-      const visitEvents = myVisits.map((req) => ({
-        id:          `visit-${req.id}`,
-        type:        'visit',
-        title:       'Visit Request',
-        status:      req.status,
-        date:        new Date(req.visit_date + 'T08:00:00'),
-        description: req.purpose ? `Purpose: ${req.purpose}` : 'No purpose specified',
-        icon:        VISIT_STATUS[req.status]?.icon || 'calendar',
-        color:       VISIT_STATUS[req.status]?.color || theme.colors.textMuted,
-        sourceId:    req.id,
-        canDelete:   req.status === 'pending',
-        adminNote:   req.notes,
-      }));
+      const visitEvents = myVisits.map((req) => {
+        const v = visitStatus(req.status);
+        return {
+          id:          `visit-${req.id}`,
+          type:        'visit',
+          title:       'Visit Request',
+          status:      req.status,
+          date:        new Date(req.visit_date + 'T08:00:00'),
+          description: req.purpose ? `Purpose: ${req.purpose}` : 'No purpose specified',
+          icon:        v.icon,
+          color:       v.color,
+          sourceId:    req.id,
+          canDelete:   req.status === 'pending',
+          adminNote:   req.notes,
+        };
+      });
 
       setVisitRequests(myVisits);
 
@@ -216,14 +202,7 @@ export default function CalendarScreen() {
     }
   };
 
-  const getStatusColor = (status) => {
-    switch (status) {
-      case 'approved': return theme.colors.green;
-      case 'pending':  return '#E4A000';
-      case 'rejected': return theme.colors.red;
-      default:         return theme.colors.textMuted;
-    }
-  };
+  const getStatusColor = (status) => submissionStatus(status).color;
 
   const filterEvents = (evts) => {
     const now = new Date();
@@ -366,7 +345,7 @@ export default function CalendarScreen() {
                       <View style={[styles.eventTypeBadge, { backgroundColor: event.color + '15' }]}>
                         <Text style={[styles.eventTypeText, { color: event.color }]}>
                           {event.type === 'orientation' ? 'Orientation'
-                            : event.type === 'visit' ? (VISIT_STATUS[event.status]?.label || 'Visit')
+                            : event.type === 'visit' ? visitStatus(event.status).label
                             : 'Entry'}
                         </Text>
                       </View>
@@ -461,7 +440,7 @@ const styles = StyleSheet.create({
   safe:              { flex: 1, backgroundColor: theme.colors.background },
   header:            { backgroundColor: theme.colors.primary, paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.lg, paddingBottom: theme.spacing.md },
   headerTitle:       { fontSize: theme.fontSize.heading, fontWeight: '700', color: theme.colors.white },
-  headerSub:         { fontSize: theme.fontSize.small, color: '#B5D4F4', marginTop: 2 },
+  headerSub:         { fontSize: theme.fontSize.small, color: theme.colors.headerSub, marginTop: 2 },
   filterContainer:   { flexDirection: 'row', backgroundColor: theme.colors.white, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.sm, gap: theme.spacing.sm, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
   filterTab:         { flex: 1, paddingVertical: theme.spacing.xs + 2, alignItems: 'center', borderRadius: theme.radius.sm },
   filterTabActive:   { backgroundColor: theme.colors.primary },

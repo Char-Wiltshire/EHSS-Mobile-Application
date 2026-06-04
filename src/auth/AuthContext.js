@@ -3,9 +3,8 @@
 // Holds the logged-in user. Persists the session in AsyncStorage
 // so the user is not forced to re-login on every cold start.
 //
-// `user.token` is folded into the user object at login time —
-// every screen that read `route.params?.token` under the old
-// React Navigation tree now reads `useAuth().user.token`.
+// The auth token is folded into the user object at login time;
+// screens read it as `useAuth().user?.token`.
 // ============================================================
 
 import React, { createContext, useContext, useEffect, useState } from 'react';

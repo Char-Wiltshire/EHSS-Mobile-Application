@@ -1,14 +1,8 @@
-// ============================================================
+﻿// ============================================================
 // app/(admin)/dashboard.js
-//
-// CHANGES FROM PREVIOUS VERSION:
-//   - Added silent auto-poll every 60s via useAutoRefresh.
-//     Data refreshes automatically without showing the loading
-//     overlay — no flicker, no battery waste when backgrounded.
-//   - fetchData now accepts { silent } to suppress the loading
-//     spinner during background/auto refreshes.
-//   - handleRefresh updated to use silent mode so pull-to-refresh
-//     only shows the RefreshControl spinner, not the full overlay.
+// Admin "Dashboard" tab — at-a-glance stats, today's entries,
+// pending approvals queue, recent visit requests. Silently
+// auto-refreshes every 60s via useAutoRefresh.
 // ============================================================
 
 import React, { useEffect, useState, useCallback } from 'react';
@@ -26,17 +20,11 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { theme } from '../../src/components/theme';
+import { theme } from '../../src/theme';
 import { api } from '../../src/data/api';
 import { useAutoRefresh } from '../../src/hooks/useAutoRefresh';
 import { useAuth } from '../../src/auth/AuthContext';
-
-// ── Visit request status colours ─────────────────────────────
-const VISIT_STATUS_COLOR = {
-  pending:   '#E4A000',
-  confirmed: theme.colors.green,
-  cancelled: theme.colors.red,
-};
+import { getInitials } from '../../src/utils/format';
 
 export default function Dashboard() {
   const router = useRouter();
@@ -164,11 +152,6 @@ export default function Dashboard() {
     })
     .slice(0, 5);
 
-  const getInitials = (name) => {
-    if (!name) return '?';
-    return name.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2);
-  };
-
   const STATS = [
     {
       label: 'Total People',
@@ -180,7 +163,7 @@ export default function Dashboard() {
     {
       label: 'Pending Approvals',
       value: pendingSubmissions.length,
-      color: '#E4A000',
+      color: theme.colors.pending,
       icon:  'time',
       sub:   'Needs review',
     },
@@ -469,7 +452,7 @@ const styles = StyleSheet.create({
   },
   headerSub: {
     fontSize: theme.fontSize.small,
-    color: '#B5D4F4',
+    color: theme.colors.headerSub,
     marginTop: 2,
   },
   avatar: {
@@ -568,9 +551,9 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.md,
     padding: theme.spacing.md,
     borderWidth: 1,
-    borderColor: '#E4A000' + '40',
+    borderColor: theme.colors.pending + '40',
     borderLeftWidth: 4,
-    borderLeftColor: '#E4A000',
+    borderLeftColor: theme.colors.pending,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -586,7 +569,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#E4A000',
+    backgroundColor: theme.colors.pending,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -610,7 +593,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#E4A000',
+    backgroundColor: theme.colors.pending,
     paddingHorizontal: theme.spacing.sm,
     paddingVertical: theme.spacing.sm,
     borderRadius: theme.radius.sm,

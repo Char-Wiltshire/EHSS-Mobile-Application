@@ -1,4 +1,4 @@
-// ============================================================
+﻿// ============================================================
 // app/(visitor)/inbox.js
 // Visitor "Inbox" tab — derived feed of submission status
 // messages (approved/pending/rejected). Tapping an approved
@@ -19,7 +19,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { theme } from '../../src/components/theme';
+import { theme } from '../../src/theme';
 import { api } from '../../src/data/api';
 import { useAuth } from '../../src/auth/AuthContext';
 
@@ -97,7 +97,7 @@ export default function InboxScreen() {
   const getMessageIcon = (type) => {
     switch (type) {
       case 'approved': return { name: 'checkmark-circle', color: theme.colors.green };
-      case 'pending':  return { name: 'time',             color: '#E4A000' };
+      case 'pending':  return { name: 'time',             color: theme.colors.pending };
       case 'rejected': return { name: 'close-circle',     color: theme.colors.red };
       default:         return { name: 'mail',             color: theme.colors.primary };
     }

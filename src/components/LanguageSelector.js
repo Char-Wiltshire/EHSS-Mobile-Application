@@ -1,9 +1,8 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Modal} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { theme } from '../components/theme';
-import { useLanguages } from './LanguageContext';
-import { LANGUAGES } from './i18n';
+import { theme } from '../theme';
+import { useLanguage, LANGUAGES } from '../i18n';
 import { overlay } from 'react-native-paper';
 
 export default function LanguageSelector({ visible, onClose }) {

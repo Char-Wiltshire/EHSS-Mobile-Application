@@ -1,4 +1,4 @@
-// app/(admin)/submissions.js
+﻿// app/(admin)/submissions.js
 import React, { useEffect, useState } from 'react';
 import {
   View,
@@ -11,7 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { theme } from '../../src/components/theme';
+import { theme } from '../../src/theme';
 import { api } from '../../src/data/api';
 import { useAuth } from '../../src/auth/AuthContext';
 

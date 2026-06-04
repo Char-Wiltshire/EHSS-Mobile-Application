@@ -1,14 +1,9 @@
+﻿// ============================================================
 // app/(admin)/approvals.js
-//
-// CHANGES FROM PREVIOUS VERSION:
-//   - Added silent auto-poll every 60s via useAutoRefresh.
-//     New pending submissions appear automatically without
-//     the admin having to manually pull to refresh.
-//   - fetchPending accepts { silent } to suppress the loading
-//     overlay during background / auto refreshes.
-//   - handleRefresh updated to use silent mode so pull-to-refresh
-//     only shows the RefreshControl spinner, not the full overlay.
-//   - All other logic (bulk select, approve, reject) unchanged.
+// Admin "Approvals" tab — pending-submission queue with bulk
+// select, approve, and reject. Silently auto-polls every 60s
+// via useAutoRefresh so new submissions appear without a manual
+// pull-to-refresh.
 // ============================================================
 
 import React, { useEffect, useState, useCallback } from 'react';
@@ -24,10 +19,12 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { theme } from '../../src/components/theme';
+import { theme } from '../../src/theme';
 import { api } from '../../src/data/api';
 import { useAuth } from '../../src/auth/AuthContext';
 import { useAutoRefresh } from '../../src/hooks/useAutoRefresh';
+import { getInitials } from '../../src/utils/format';
+import { personTypeColor } from '../../src/utils/status';
 
 export default function Approvals() {
   const { user } = useAuth();
@@ -125,7 +122,7 @@ export default function Approvals() {
   const approveOne = async (submission) => {
     setActioningId(submission.id);
     try {
-      await api.approveSubmission(submission.id, user.id, token);
+      await api.approveSubmission(submission.id, user?.id, token);
       setPending((prev) => prev.filter((s) => s.id !== submission.id));
       setSelectedIds((prev) => { const n = new Set(prev); n.delete(submission.id); return n; });
       Alert.alert('Approved ✅', `${submission.people?.name}'s submission has been approved.`);
@@ -141,7 +138,7 @@ export default function Approvals() {
   const rejectOne = async (submission) => {
     setActioningId(submission.id);
     try {
-      await api.rejectSubmission(submission.id, user.id, null, token);
+      await api.rejectSubmission(submission.id, user?.id, null, token);
       setPending((prev) => prev.filter((s) => s.id !== submission.id));
       setSelectedIds((prev) => { const n = new Set(prev); n.delete(submission.id); return n; });
       Alert.alert('Rejected', `${submission.people?.name}'s submission has been rejected.`);
@@ -188,7 +185,7 @@ export default function Approvals() {
 
     for (const submission of submissions) {
       try {
-        await api.approveSubmission(submission.id, user.id, token);
+        await api.approveSubmission(submission.id, user?.id, token);
         results.success++;
       } catch (error) {
         console.error(`[Approvals]: bulk approve failed for ${submission.id}`, error);
@@ -215,7 +212,7 @@ export default function Approvals() {
 
     for (const submission of submissions) {
       try {
-        await api.rejectSubmission(submission.id, user.id, null, token);
+        await api.rejectSubmission(submission.id, user?.id, null, token);
         results.success++;
       } catch (error) {
         console.error(`[Approvals]: bulk reject failed for ${submission.id}`, error);
@@ -249,17 +246,6 @@ export default function Approvals() {
     if (diffHr  < 24) return `${diffHr}h ago`;
     if (diffDay < 7)  return `${diffDay}d ago`;
     return then.toLocaleDateString();
-  };
-
-  const getPersonTypeColor = (type) => {
-    if (type === 'employee')   return theme.colors.primary;
-    if (type === 'contractor') return '#E4A000';
-    return theme.colors.green;
-  };
-
-  const getInitials = (name) => {
-    if (!name) return '?';
-    return name.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2);
   };
 
   const getSelectAllIcon = () => {
@@ -373,7 +359,7 @@ export default function Approvals() {
             {pending.map((submission) => {
               const isActioning = actioningId === submission.id;
               const isSelected  = selectedIds.has(submission.id);
-              const typeColor   = getPersonTypeColor(submission.people?.type);
+              const typeColor   = personTypeColor(submission.people?.type);
 
               return (
                 <TouchableOpacity
@@ -550,7 +536,7 @@ const styles = StyleSheet.create({
   },
   headerSub: {
     fontSize: theme.fontSize.small,
-    color: '#B5D4F4',
+    color: theme.colors.headerSub,
   },
   bulkLoadingBanner: {
     flexDirection: 'row',
@@ -655,7 +641,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
     borderLeftWidth: 4,
-    borderLeftColor: '#E4A000',
+    borderLeftColor: theme.colors.pending,
   },
   cardSelected: {
     borderColor: theme.colors.primary,

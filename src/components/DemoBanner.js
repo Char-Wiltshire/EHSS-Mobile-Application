@@ -1,11 +1,11 @@
-import React from 'react';
+﻿import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../theme';
-import { config } from '../data/config';
+import { env } from '../config/env';
 
 export default function DemoBanner() {
-    if (!config.DEMO_MODE) return null;
+    if (!env.DEMO_MODE) return null;
 
     return (
         <View style={styles.banner}>
@@ -17,7 +17,7 @@ export default function DemoBanner() {
 
 const styles= StyleSheet.create({
     banner: {
-        backgroundColor: '#FF6B35',
+        backgroundColor: theme.colors.offline,
         paddingVertical: 6,
         paddingHorizontal: 12,
         flexDirection: 'row',

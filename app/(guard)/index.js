@@ -1,4 +1,4 @@
-// ============================================================
+﻿// ============================================================
 // app/(guard)/index.js
 // Guard "Scan" tab — QR scanner that validates a scanned token,
 // shows the result modal (with companion photo + names), and
@@ -19,7 +19,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CameraView, Camera } from 'expo-camera';
 import { Ionicons } from '@expo/vector-icons';
-import { theme } from '../../src/components/theme';
+import { theme } from '../../src/theme';
 import { api } from '../../src/data/api';
 import { useSupabaseRealtime } from '../../src/hooks/useSupabaseRealtime';
 import { useAuth } from '../../src/auth/AuthContext';
@@ -206,7 +206,7 @@ export default function ScanScreen() {
   const getResultColor = (result) => {
     if (!result) return theme.colors.textMuted;
     if (result.valid)                return theme.colors.green;
-    if (result.reason === 'expired') return '#E4A000';
+    if (result.reason === 'expired') return theme.colors.pending;
     return theme.colors.red;
   };
 
@@ -491,7 +491,7 @@ const styles = StyleSheet.create({
   },
   headerSub: {
     fontSize: theme.fontSize.small,
-    color: '#B5D4F4',
+    color: theme.colors.headerSub,
     marginTop: 2,
   },
   centerContainer: {

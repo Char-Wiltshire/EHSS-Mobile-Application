@@ -1,12 +1,7 @@
+﻿// ============================================================
 // app/(admin)/logs.js
-// ============================================================
-// CHANGES:
-//   - Added `refreshing` state and `handleRefresh` callback.
-//   - Wrapped body ScrollView in a RefreshControl.
-//   - Loading overlay guard: `loading && !refreshing` so the
-//     full-screen spinner only shows on initial mount, not
-//     while the user is pulling to refresh.
-//   - All other logic and styles preserved exactly.
+// Admin "Logs" tab — full entry-log history with filter tabs,
+// search, and pull-to-refresh.
 // ============================================================
 
 import React, { useEffect, useState, useCallback } from 'react';
@@ -22,11 +17,11 @@ import {
   RefreshControl,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { theme } from '../../src/components/theme';
+import { theme } from '../../src/theme';
 import { api } from '../../src/data/api';
 import { useAuth } from '../../src/auth/AuthContext';
 import { SafeAreaView } from 'react-native-safe-area-context';
-
+import { entryResult } from '../../src/utils/status';
 
 export default function Logs() {
   const { user } = useAuth();
@@ -78,11 +73,8 @@ export default function Logs() {
     setFilteredLogs(filtered);
   };
 
-  const getResultColor = (result) =>
-    result === 'authorized' ? theme.colors.green : theme.colors.red;
-
-  const getResultIcon = (result) =>
-    result === 'authorized' ? 'checkmark-circle' : 'close-circle';
+  const getResultColor = (result) => entryResult(result).color;
+  const getResultIcon  = (result) => entryResult(result).icon;
 
   const today = new Date().toDateString();
   const todayLogs       = filteredLogs.filter((log) => new Date(log.timestamp).toDateString() === today);
@@ -216,7 +208,7 @@ const elStyles = StyleSheet.create({
   safe:             { flex: 1, backgroundColor: theme.colors.background },
   header:           { backgroundColor: theme.colors.primary, paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.lg, paddingBottom: theme.spacing.md },
   headerTitle:      { fontSize: theme.fontSize.heading, fontWeight: '700', color: theme.colors.white },
-  headerSub:        { fontSize: theme.fontSize.small, color: '#B5D4F4', marginTop: 2 },
+  headerSub:        { fontSize: theme.fontSize.small, color: theme.colors.headerSub, marginTop: 2 },
   statsContainer:   { flexDirection: 'row', paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.md, gap: theme.spacing.sm },
   statCard:         { flex: 1, backgroundColor: theme.colors.white, borderRadius: theme.radius.md, padding: theme.spacing.md, borderLeftWidth: 4, borderWidth: 0.5, borderColor: theme.colors.border },
   statValue:        { fontSize: 28, fontWeight: '700', color: theme.colors.textDark, marginBottom: 4 },

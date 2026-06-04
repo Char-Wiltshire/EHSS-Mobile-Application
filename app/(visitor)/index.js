@@ -1,4 +1,4 @@
-// ============================================================
+﻿// ============================================================
 // app/(visitor)/index.js
 // Visitor "My QR" tab — shows the visitor's most recent approved
 // QR code with orientation name, expiry, and a near-expiry
@@ -19,7 +19,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import QRCode from 'react-native-qrcode-svg';
 import { Ionicons } from '@expo/vector-icons';
-import { theme } from '../../src/components/theme';
+import { theme } from '../../src/theme';
 import { api } from '../../src/data/api';
 import { useAuth } from '../../src/auth/AuthContext';
 
@@ -210,7 +210,7 @@ export default function MyQRScreen() {
             </View>
             <View style={styles.qrInfoHalf}>
               <Text style={styles.qrLabel}>Valid Until</Text>
-              <Text style={[styles.qrValue, nearExpiry && { color: '#E4A000' }]}>
+              <Text style={[styles.qrValue, nearExpiry && { color: theme.colors.pending }]}>
                 {selectedQR?.valid_until
                   ? new Date(selectedQR.valid_until).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
                   : 'N/A'}
@@ -241,7 +241,7 @@ export default function MyQRScreen() {
                   </View>
                   <View style={styles.qrListInfo}>
                     <Text style={styles.qrListName}>{qr.orientations?.name || 'Orientation'}</Text>
-                    <Text style={[styles.qrListDate, expiring && { color: '#E4A000' }]}>
+                    <Text style={[styles.qrListDate, expiring && { color: theme.colors.pending }]}>
                       {expiring
                         ? `Expires in ${days} day${days === 1 ? '' : 's'}`
                         : `Valid until ${new Date(qr.valid_until).toLocaleDateString()}`}
@@ -264,11 +264,11 @@ const styles = StyleSheet.create({
   safe:               { flex: 1, backgroundColor: theme.colors.background },
   header:             { backgroundColor: theme.colors.primary, paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.lg, paddingBottom: theme.spacing.md },
   headerTitle:        { fontSize: theme.fontSize.heading, fontWeight: '700', color: theme.colors.white },
-  headerSub:          { fontSize: theme.fontSize.small, color: '#B5D4F4', marginTop: 2 },
+  headerSub:          { fontSize: theme.fontSize.small, color: theme.colors.headerSub, marginTop: 2 },
   body:               { flex: 1, padding: theme.spacing.md },
   loadingContainer:   { flex: 1, alignItems: 'center', justifyContent: 'center', gap: theme.spacing.md },
   loadingText:        { fontSize: theme.fontSize.body, color: theme.colors.textMuted },
-  expiryWarning:      { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.sm, backgroundColor: '#E4A000', padding: theme.spacing.md, borderRadius: theme.radius.md, marginBottom: theme.spacing.md },
+  expiryWarning:      { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.sm, backgroundColor: theme.colors.pending, padding: theme.spacing.md, borderRadius: theme.radius.md, marginBottom: theme.spacing.md },
   expiryWarningText:  { flex: 1, color: theme.colors.white, fontSize: theme.fontSize.small, fontWeight: '600', lineHeight: 18 },
   qrCard:             { backgroundColor: theme.colors.white, borderRadius: theme.radius.lg, padding: theme.spacing.lg, alignItems: 'center', borderWidth: 0.5, borderColor: theme.colors.border, marginBottom: theme.spacing.md },
   qrContainer:        { padding: theme.spacing.lg, backgroundColor: theme.colors.white, borderRadius: theme.radius.md, marginBottom: theme.spacing.md },

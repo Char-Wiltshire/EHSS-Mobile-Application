@@ -1,6 +1,16 @@
+// ============================================================
+// src/i18n/translations.js
+// Translation strings keyed by language code. Add a new entry
+// to LANGUAGES and a sibling object here to add a language.
+// ============================================================
+
+export const LANGUAGES = {
+  ENGLISH:  'en',
+  FILIPINO: 'fil',
+};
+
 export const translations = {
   en: {
-    
     welcomeBack: 'Welcome Back!',
     signInToAccount: 'Sign in to your account',
     emailAddress: 'Email Address',
@@ -63,7 +73,7 @@ export const translations = {
     finishVideoFirst: 'Please finish watching the video first.',
     noInternetConnection: 'No Internet Connection',
     needInternetToSubmit: 'You need an internet connection to submit your completion. Your progress has been saved and you can submit when you are back online.',
-    orientationComplete: 'Orientation Complete! 🎉',
+    orientationComplete: 'Orientation Complete!',
     submittedForReview: 'Your completion has been submitted for admin review. You will receive your QR code once approved.',
 
     myQR: 'My QR Code',
@@ -82,9 +92,9 @@ export const translations = {
     noMessages: 'No Messages',
     receiveNotificationsHere: 'You\'ll receive notifications here about your orientation submissions.',
     message: 'Message',
-    orientationApproved: '✅ Orientation Approved!',
-    submissionUnderReview: '⏳ Submission Under Review',
-    submissionNeedsRevision: '⚠️ Submission Needs Revision',
+    orientationApproved: 'Orientation Approved',
+    submissionUnderReview: 'Submission Under Review',
+    submissionNeedsRevision: 'Submission Needs Revision',
     viewMyQRCode: 'View My QR Code',
 
     calendar: 'Calendar',
@@ -107,7 +117,6 @@ export const translations = {
     post: 'Post',
     title: 'Title',
     announcementTitle: 'Announcement title...',
-    message: 'Message',
     writeAnnouncementMessage: 'Write your announcement message here...',
     visibleToAllUsers: 'This announcement will be visible to all app users',
 
@@ -125,7 +134,6 @@ export const translations = {
   },
 
   fil: {
-
     welcomeBack: 'Maligayang Pagbabalik!',
     signInToAccount: 'Mag-sign in sa iyong account',
     emailAddress: 'Email Address',
@@ -183,12 +191,12 @@ export const translations = {
     watchEntireVideo: 'Panoorin ang buong video at i-click ang "Sumasang-ayon Ako" sa ibaba para makumpleto ang orientation.',
     iAcknowledge: 'Sumasang-ayon ako at nauunawaan ang lahat sa video na ito',
     completeVideoToAcknowledge: 'Tapusin ang video para sumang-ayon',
-    buttonEnabledAfterVideo: 'ℹ️ Ang button ay mae-enable pagkatapos mong panoorin ang video',
+    buttonEnabledAfterVideo: 'Ang button ay mae-enable pagkatapos mong panoorin ang video',
     notYetComplete: 'Hindi Pa Tapos',
     finishVideoFirst: 'Pakitapos muna ang video.',
     noInternetConnection: 'Walang Internet Connection',
     needInternetToSubmit: 'Kailangan mo ng internet connection para isumite ang iyong completion. Na-save ang iyong progress at pwede mong isumite kapag may koneksyon ka na.',
-    orientationComplete: 'Natapos ang Orientation! 🎉',
+    orientationComplete: 'Natapos ang Orientation!',
     submittedForReview: 'Naisumite na ang iyong completion para sa admin review. Makakakuha ka ng QR code kapag na-approve na.',
 
     myQR: 'Aking QR Code',
@@ -207,9 +215,9 @@ export const translations = {
     noMessages: 'Walang Mensahe',
     receiveNotificationsHere: 'Makakatanggap ka ng notification dito tungkol sa iyong orientation submissions.',
     message: 'Mensahe',
-    orientationApproved: '✅ Na-approve ang Orientation!',
-    submissionUnderReview: '⏳ Nire-review ang Submission',
-    submissionNeedsRevision: '⚠️ Kailangan ng Revision ang Submission',
+    orientationApproved: 'Na-approve ang Orientation',
+    submissionUnderReview: 'Nire-review ang Submission',
+    submissionNeedsRevision: 'Kailangan ng Revision ang Submission',
     viewMyQRCode: 'Tingnan ang Aking QR Code',
 
     calendar: 'Kalendaryo',
@@ -232,7 +240,6 @@ export const translations = {
     post: 'I-post',
     title: 'Pamagat',
     announcementTitle: 'Pamagat ng announcement...',
-    message: 'Mensahe',
     writeAnnouncementMessage: 'Isulat ang iyong announcement message dito...',
     visibleToAllUsers: 'Ang announcement na ito ay makikita ng lahat ng app users',
 
@@ -250,11 +257,5 @@ export const translations = {
   },
 };
 
-export const t = (key, lang = 'en') => {
-  return translations[lang][key] || translations.en[key] || key;
-};
-
-export const LANGUAGES = {
-  ENGLISH: 'en',
-  FILIPINO: 'fil',
-};
+export const t = (key, lang = LANGUAGES.ENGLISH) =>
+  translations[lang]?.[key] ?? translations.en[key] ?? key;

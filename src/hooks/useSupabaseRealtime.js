@@ -20,7 +20,7 @@
 // ============================================================
 
 import { useEffect, useRef } from 'react';
-import { supabase } from '../data/supabase';
+import { supabase } from '../lib/supabase';
 
 /**
  * @param {object}   opts

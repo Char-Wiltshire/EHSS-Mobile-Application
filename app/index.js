@@ -1,4 +1,4 @@
-// ============================================================
+﻿// ============================================================
 // app/index.js
 // Cold-start landing route — redirects to the right group.
 // The AuthGate also enforces this, but having an explicit
@@ -23,8 +23,8 @@ export default function Index() {
     );
   }
 
-  if (!user || !isValidRole(user.role)) {
+  if (!user || !isValidRole(user?.role)) {
     return <Redirect href={AUTH_HOME} />;
   }
-  return <Redirect href={homeFor(user.role)} />;
+  return <Redirect href={homeFor(user?.role)} />;
 }

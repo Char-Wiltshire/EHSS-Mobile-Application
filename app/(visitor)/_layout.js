@@ -1,14 +1,13 @@
-// ============================================================
+﻿// ============================================================
 // app/(visitor)/_layout.js
 // Bottom tab navigator for visitor users:
 //   index (My QR) | Programs | Calendar | Inbox | Account
-// Replaces src/navigation/VisitorNavigator.js.
 // ============================================================
 
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { theme } from '../../src/components/theme';
+import { theme } from '../../src/theme';
 
 const icon = (name) => ({ color, size, focused }) => (
   <Ionicons

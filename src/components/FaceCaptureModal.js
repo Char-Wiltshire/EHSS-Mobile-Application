@@ -1,4 +1,4 @@
-// ============================================================
+﻿// ============================================================
 // src/components/FaceCaptureModal.js
 //
 // Real-time face detection gate shown BEFORE the orientation video.
@@ -62,9 +62,9 @@ import {
   Camera,
 } from 'react-native-vision-camera';
 import { useFaceDetector } from 'react-native-vision-camera-face-detector';
-import { theme } from './theme';
+import { theme } from '../theme';
 import { runOnJS } from 'react-native-reanimated';
-import { supabase } from '../data/supabase';
+import { supabase } from '../lib/supabase';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -203,10 +203,10 @@ export default function FaceCaptureModal({ visible, user, onComplete, onClose })
 
       if (faceCountAtCapture === 1) {
         // Solo — skip naming entirely
-        handleUpload({ uri }, [user.name]);
+        handleUpload({ uri }, [user?.name]);
       } else {
         // Multiple people — fill slot 0 with visitor name, rest empty
-        setCompanions([user.name, ...Array(faceCountAtCapture - 1).fill('')]);
+        setCompanions([user?.name, ...Array(faceCountAtCapture - 1).fill('')]);
         setPhase('naming');
       }
     } catch (err) {
@@ -252,7 +252,7 @@ export default function FaceCaptureModal({ visible, user, onComplete, onClose })
   const handleUpload = async (photoObj, finalCompanions) => {
     setPhase('uploading');
     try {
-      const photoUrl = await uploadCompanionPhoto(photoObj.uri, user.person_id);
+      const photoUrl = await uploadCompanionPhoto(photoObj.uri, user?.person_id);
       onComplete({ companions: finalCompanions, photoUrl });
     } catch (err) {
       console.error('[FaceCaptureModal] Upload error:', err);

@@ -1,7 +1,7 @@
-// ============================================================
+﻿// ============================================================
 // src/components/AccountTab.js
-// BUG FIX: Completed orientations now filtered by user.person_id
-// (integer from people table), not user.id (UUID from app_users).
+// Shared account screen — used as the "Account" tab body for
+// every role via re-export from app/(<role>)/account.js.
 // ============================================================
 
 import React, { useEffect, useState } from 'react';
@@ -16,43 +16,41 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { theme } from './theme';
+import { theme } from '../theme';
 import { api } from '../data/api';
 import { useAuth } from '../auth/AuthContext';
+import { getInitials } from '../utils/format';
 
 export default function AccountTab() {
   const { user, logout } = useAuth();
   const [completedOrientations, setCompletedOrientations] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  // Filter by `person_id` (integer from `people`), not `user?.id`
+  // (UUID from `app_users`) — submissions are joined on the
+  // former.
   useEffect(() => {
-    fetchCompletedOrientations();
-  }, []);
-
-  const fetchCompletedOrientations = async () => {
-    try {
-      const submissions = await api.getSubmissions(user.token);
-      const completed = submissions.filter(
-        // ── FIX: filter by person_id (integer), NOT user.id (UUID) ──
-        (s) => s.person_id === user.person_id && s.status === 'approved'
-      );
-      setCompletedOrientations(completed);
-    } catch (error) {
-      console.error('Error fetching orientations:', error);
-    } finally {
+    if (!user?.token || !user?.person_id) {
       setLoading(false);
+      return;
     }
-  };
-
-  const getInitials = (name) => {
-    if (!name) return '?';
-    return name
-      .split(' ')
-      .map((n) => n[0])
-      .join('')
-      .toUpperCase()
-      .slice(0, 2);
-  };
+    let cancelled = false;
+    (async () => {
+      try {
+        const submissions = await api.getSubmissions(user?.token);
+        if (cancelled) return;
+        const completed = submissions.filter(
+          (s) => s.person_id === user?.person_id && s.status === 'approved'
+        );
+        setCompletedOrientations(completed);
+      } catch (error) {
+        if (!cancelled) console.error('[AccountTab] error fetching orientations:', error);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [user?.token, user?.person_id]);
 
   const handleLogout = () => {
     Alert.alert('Logout', 'Are you sure you want to logout?', [
@@ -129,7 +127,7 @@ export default function AccountTab() {
                   <Ionicons name="finger-print-outline" size={20} color={theme.colors.primary} />
                   <View style={styles.infoContent}>
                     <Text style={styles.infoLabel}>Person ID</Text>
-                    <Text style={styles.infoValue}>{user.person_id}</Text>
+                    <Text style={styles.infoValue}>{user?.person_id}</Text>
                   </View>
                 </View>
               </>

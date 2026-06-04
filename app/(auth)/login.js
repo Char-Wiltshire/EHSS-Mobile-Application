@@ -1,4 +1,4 @@
-// ============================================================
+﻿// ============================================================
 // app/(auth)/login.js
 // Email + password sign-in. Successful login hands the session
 // to AuthContext via setSession(); AuthGate handles the redirect
@@ -20,7 +20,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { theme } from '../../src/components/theme';
+import { theme } from '../../src/theme';
 import { api } from '../../src/data/api';
 import { useAuth } from '../../src/auth/AuthContext';
 

@@ -1,4 +1,4 @@
-// ============================================================
+﻿// ============================================================
 // app/(visitor)/programs.js
 // Visitor "Programs" tab — lists assigned orientations, gates
 // viewing behind FaceCaptureModal, plays the orientation video,
@@ -24,10 +24,11 @@ import YoutubePlayer from 'react-native-youtube-iframe';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import { Ionicons } from '@expo/vector-icons';
-import { theme } from '../../src/components/theme';
+import { theme } from '../../src/theme';
 import { api } from '../../src/data/api';
 import FaceCaptureModal from '../../src/components/FaceCaptureModal';
 import { useAuth } from '../../src/auth/AuthContext';
+import { submissionStatus } from '../../src/utils/status';
 
 export default function MyProgramsScreen() {
   const { user } = useAuth();
@@ -50,18 +51,26 @@ export default function MyProgramsScreen() {
 
   const progressIntervalRef = useRef(null);
 
+  // Mirror of `videoProgress` for the autosave interval to read
+  // without depending on it (which would tear the interval down
+  // every render).
+  const videoProgressRef = useRef(0);
+  videoProgressRef.current = videoProgress;
+
+  // Refetch when the active user changes (logout / login switch).
   useEffect(() => {
     fetchData();
+  }, [user?.person_id, user?.token]);
 
+  // Network status subscription — component-scoped, no deps.
+  useEffect(() => {
     const unsubscribe = NetInfo.addEventListener((state) => {
       setIsConnected(state.isConnected);
     });
-
     return () => {
       unsubscribe();
       if (progressIntervalRef.current) clearInterval(progressIntervalRef.current);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const fetchData = async () => {
@@ -71,13 +80,13 @@ export default function MyProgramsScreen() {
     }
     try {
       const [submissionsData, orientationsData, qrData] = await Promise.all([
-        api.getSubmissions(user.token),
-        api.getOrientation(user.token),
-        api.getQRCodes(user.person_id, user.token),
+        api.getSubmissions(user?.token),
+        api.getOrientation(user?.token),
+        api.getQRCodes(user?.person_id, user?.token),
       ]);
 
       const mySubmissions = submissionsData.filter(
-        (s) => s.person_id === user.person_id
+        (s) => s.person_id === user?.person_id
       );
       setSubmissions(mySubmissions);
       setOrientations(orientationsData);
@@ -114,7 +123,7 @@ export default function MyProgramsScreen() {
 
   const loadProgress = async (orientationId) => {
     try {
-      const key   = `orientation_progress_${user.person_id}_${orientationId}`;
+      const key   = `orientation_progress_${user?.person_id}_${orientationId}`;
       const saved = await AsyncStorage.getItem(key);
       return saved ? parseFloat(saved) : 0;
     } catch {
@@ -124,7 +133,7 @@ export default function MyProgramsScreen() {
 
   const saveProgress = async (orientationId, progress) => {
     try {
-      const key = `orientation_progress_${user.person_id}_${orientationId}`;
+      const key = `orientation_progress_${user?.person_id}_${orientationId}`;
       await AsyncStorage.setItem(key, progress.toString());
     } catch (err) {
       console.error('MyProgramsScreen: saveProgress error:', err);
@@ -132,7 +141,7 @@ export default function MyProgramsScreen() {
   };
 
   const captureCacheKey = (orientationId) =>
-    `face_capture_${user.person_id}_${orientationId}`;
+    `face_capture_${user?.person_id}_${orientationId}`;
 
   const loadCaptureCache = async (orientationId) => {
     if (captureCache[orientationId]) return captureCache[orientationId];
@@ -218,17 +227,21 @@ export default function MyProgramsScreen() {
     }
   };
 
+  // Autosave video progress to AsyncStorage every 10s while a
+  // video is open and playing. Reads the latest `videoProgress`
+  // via `videoProgressRef` so the interval stays alive between
+  // progress ticks — without that ref this effect would tear the
+  // interval down before it could fire.
   useEffect(() => {
-    if (selectedOrientation && isPlaying) {
-      progressIntervalRef.current = setInterval(() => {
-        if (videoProgress > 0) saveProgress(selectedOrientation.id, videoProgress);
-      }, 10000);
-      return () => {
-        if (progressIntervalRef.current) clearInterval(progressIntervalRef.current);
-      };
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedOrientation, isPlaying, videoProgress]);
+    if (!selectedOrientation || !isPlaying) return undefined;
+    progressIntervalRef.current = setInterval(() => {
+      const progress = videoProgressRef.current;
+      if (progress > 0) saveProgress(selectedOrientation.id, progress);
+    }, 10000);
+    return () => {
+      if (progressIntervalRef.current) clearInterval(progressIntervalRef.current);
+    };
+  }, [selectedOrientation, isPlaying]);
 
   const handleAcknowledge = async () => {
     if (!hasCompleted) {
@@ -248,23 +261,23 @@ export default function MyProgramsScreen() {
 
     try {
       const captureData = await loadCaptureCache(selectedOrientation.id);
-      const companions  = captureData?.companions  || [user.name];
+      const companions  = captureData?.companions  || [user?.name];
       const photoUrl    = captureData?.photoUrl    || null;
 
       const existingSubmission = submissions.find(
-        (s) => s.orientation_id === selectedOrientation.id && s.person_id === user.person_id
+        (s) => s.orientation_id === selectedOrientation.id && s.person_id === user?.person_id
       );
 
       if (existingSubmission) {
         await api.completeOrientationSubmission(
           existingSubmission.id,
           { videoWatched: true, videoProgress: 100, companions, photoUrl },
-          user.token
+          user?.token
         );
       } else {
         await api.createOrientationSubmission(
           {
-            personId:      user.person_id,
+            personId:      user?.person_id,
             orientationId: selectedOrientation.id,
             videoWatched:  true,
             videoProgress: 100,
@@ -272,11 +285,11 @@ export default function MyProgramsScreen() {
             companions,
             photoUrl,
           },
-          user.token
+          user?.token
         );
       }
 
-      const progressKey = `orientation_progress_${user.person_id}_${selectedOrientation.id}`;
+      const progressKey = `orientation_progress_${user?.person_id}_${selectedOrientation.id}`;
       await AsyncStorage.removeItem(progressKey);
 
       Alert.alert(
@@ -321,32 +334,9 @@ export default function MyProgramsScreen() {
     );
   };
 
-  const getStatusColor = (status) => {
-    switch (status) {
-      case 'approved': return theme.colors.green;
-      case 'pending':  return '#E4A000';
-      case 'rejected': return theme.colors.red;
-      default:         return theme.colors.textMuted;
-    }
-  };
-
-  const getStatusIcon = (status) => {
-    switch (status) {
-      case 'approved': return 'checkmark-circle';
-      case 'pending':  return 'time';
-      case 'rejected': return 'close-circle';
-      default:         return 'play-circle-outline';
-    }
-  };
-
-  const getStatusText = (status) => {
-    switch (status) {
-      case 'approved': return 'Completed';
-      case 'pending':  return 'Pending Review';
-      case 'rejected': return 'Needs Revision';
-      default:         return 'Not Started';
-    }
-  };
+  const getStatusColor = (status) => submissionStatus(status).color;
+  const getStatusIcon  = (status) => submissionStatus(status).icon;
+  const getStatusText  = (status) => submissionStatus(status).text;
 
   if (loading) {
     return (
@@ -546,7 +536,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.background,
   },
   offlineBanner: {
-    backgroundColor: '#FF6B35',
+    backgroundColor: theme.colors.offline,
     paddingVertical: 8,
     paddingHorizontal: theme.spacing.md,
     flexDirection: 'row',
@@ -572,7 +562,7 @@ const styles = StyleSheet.create({
   },
   headerSub: {
     fontSize: theme.fontSize.small,
-    color: '#B5D4F4',
+    color: theme.colors.headerSub,
     marginTop: 2,
   },
   body: {
@@ -734,7 +724,7 @@ const styles = StyleSheet.create({
   },
   modalProgress: {
     fontSize: theme.fontSize.small,
-    color: '#B5D4F4',
+    color: theme.colors.headerSub,
     marginTop: 2,
   },
   videoContainer: {

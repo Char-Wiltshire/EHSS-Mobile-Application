@@ -1,17 +1,16 @@
 // ============================================================
 // app/(admin)/_layout.js
-// Bottom tab navigator for admin users. Replaces
-// src/navigation/AdminNavigator.js. Screen content lives in
-// the sibling files: dashboard.js, approvals.js, ...
+// Bottom tab navigator for admin users. Screen bodies live in
+// the sibling files (dashboard.js, approvals.js, etc.).
 //
-// `submissions` is hidden from the tab bar via `href: null`
-// but remains reachable via router.push('/(admin)/submissions').
+// `submissions` is hidden from the tab bar via `href: null` but
+// remains reachable via router.push('/(admin)/submissions').
 // ============================================================
 
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { theme } from '../../src/components/theme';
+import { theme } from '../../src/theme';
 
 const icon = (name) => ({ color, size, focused }) => (
   <Ionicons

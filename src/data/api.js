@@ -1,16 +1,10 @@
-// ============================================================
+﻿// ============================================================
 // src/data/api.js
-// All data access goes through this file.
-//
-// CHANGES FROM PREVIOUS VERSION:
-//   - createOrientationSubmission  → accepts companions + photoUrl
-//   - completeOrientationSubmission → accepts companions + photoUrl
-//   - approveSubmission             → copies companions + photoUrl
-//                                     from submission into qr_codes row
-//   - logEntry                      → accepts companions + photoUrl
+// All data access goes through this file. Screens import `api`
+// from here; they never touch `supabase` directly.
 // ============================================================
 
-import { supabase } from "./supabase"
+import { supabase } from "../lib/supabase"
 
 // ── Helpers ──────────────────────────────────────────────────
 
@@ -319,8 +313,8 @@ const getSubmissions = async (token) => {
  * @param {number}   [submissionData.quizScore]
  * @param {number}   [submissionData.quizTotal]
  * @param {string}   [submissionData.status]
- * @param {string[]} [submissionData.companions]      ← NEW
- * @param {string}   [submissionData.photoUrl]        ← NEW
+ * @param {string[]} [submissionData.companions]
+ * @param {string}   [submissionData.photoUrl]
  */
 const createOrientationSubmission = async (submissionData, token) => {
   const {
@@ -354,8 +348,8 @@ const createOrientationSubmission = async (submissionData, token) => {
       quiz_total: quizTotal ?? null,
       status: status ?? "pending",
       submitted_at: new Date().toISOString(),
-      companions: companions ?? [], // ← NEW
-      companion_photo_url: photoUrl ?? null, // ← NEW
+      companions: companions ?? [],
+      companion_photo_url: photoUrl ?? null,
     })
     .select("*, people(name, email, type), orientations(name)")
     .single()
@@ -373,8 +367,8 @@ const createOrientationSubmission = async (submissionData, token) => {
  * @param {number}   [data.videoProgress]
  * @param {number}   [data.quizScore]
  * @param {number}   [data.quizTotal]
- * @param {string[]} [data.companions]    ← NEW
- * @param {string}   [data.photoUrl]      ← NEW
+ * @param {string[]} [data.companions]
+ * @param {string}   [data.photoUrl]
  */
 const completeOrientationSubmission = async (submissionId, data, token) => {
   const updates = {
@@ -384,8 +378,8 @@ const completeOrientationSubmission = async (submissionId, data, token) => {
     quiz_total: data.quizTotal ?? undefined,
     status: "pending",
     submitted_at: new Date().toISOString(),
-    companions: data.companions ?? undefined, // ← NEW
-    companion_photo_url: data.photoUrl ?? undefined, // ← NEW
+    companions: data.companions ?? undefined,
+    companion_photo_url: data.photoUrl ?? undefined,
   }
 
   // Remove undefined keys so Supabase does not nullify existing values
@@ -442,8 +436,8 @@ const approveSubmission = async (submissionId, reviewedBy, token) => {
       token: qrToken,
       generated_by: reviewedBy || null,
       valid_until: validUntil,
-      companions: sub.companions ?? [], // ← NEW
-      companion_photo_url: sub.companion_photo_url ?? null, // ← NEW
+      companions: sub.companions ?? [],
+      companion_photo_url: sub.companion_photo_url ?? null,
     })
     .select()
     .single()
@@ -486,8 +480,8 @@ const getEntryLogs = async (token) => {
  * @param {string}   [logData.guardId]
  * @param {string}   logData.result          'authorized' | 'denied'
  * @param {string}   [logData.notes]
- * @param {string[]} [logData.companions]    ← NEW — copied from qr_codes
- * @param {string}   [logData.photoUrl]      ← NEW — copied from qr_codes
+ * @param {string[]} [logData.companions] copied from qr_codes
+ * @param {string}   [logData.photoUrl]   copied from qr_codes
  */
 const logEntry = async (logData, token) => {
   const { personId, batchId, guardId, result, notes, companions, photoUrl } =
@@ -501,8 +495,8 @@ const logEntry = async (logData, token) => {
       guard_id: guardId || null,
       result,
       notes: notes || null,
-      companions: companions ?? [], // ← NEW
-      companion_photo_url: photoUrl ?? null, // ← NEW
+      companions: companions ?? [],
+      companion_photo_url: photoUrl ?? null,
     })
     .select("*, people(name, email, id_number, type, company), batches(name)")
     .single()

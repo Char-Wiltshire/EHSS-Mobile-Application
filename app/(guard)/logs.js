@@ -1,4 +1,4 @@
-// ============================================================
+﻿// ============================================================
 // app/(guard)/logs.js
 // Guard "Logs" tab — entry log history with filters, search,
 // pull-to-refresh, and a "mine" view showing entries logged by
@@ -19,9 +19,10 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { theme } from '../../src/components/theme';
+import { theme } from '../../src/theme';
 import { api } from '../../src/data/api';
 import { useAuth } from '../../src/auth/AuthContext';
+import { entryResult } from '../../src/utils/status';
 
 const FILTER_TABS = [
   { key: 'all',        label: 'All' },
@@ -107,11 +108,8 @@ export default function GuardLogsScreen() {
   const myTotal         = myLogs.length;
   const allTotal        = logs.length;
 
-  const getResultColor = (result) =>
-    result === 'authorized' ? theme.colors.green : theme.colors.red;
-
-  const getResultIcon = (result) =>
-    result === 'authorized' ? 'checkmark-circle' : 'close-circle';
+  const getResultColor = (result) => entryResult(result).color;
+  const getResultIcon  = (result) => entryResult(result).icon;
 
   if (loading && !refreshing) {
     return (
@@ -272,7 +270,7 @@ const styles = StyleSheet.create({
   safe:             { flex: 1, backgroundColor: theme.colors.background },
   header:           { backgroundColor: theme.colors.primary, paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.lg, paddingBottom: theme.spacing.md },
   headerTitle:      { fontSize: theme.fontSize.heading, fontWeight: '700', color: theme.colors.white },
-  headerSub:        { fontSize: theme.fontSize.small, color: '#B5D4F4', marginTop: 2 },
+  headerSub:        { fontSize: theme.fontSize.small, color: theme.colors.headerSub, marginTop: 2 },
   statsContainer:   { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.md },
   statsRow:         { flexDirection: 'row', gap: theme.spacing.sm },
   statCard:         { flex: 1, backgroundColor: theme.colors.white, borderRadius: theme.radius.md, padding: theme.spacing.sm, borderLeftWidth: 4, borderWidth: 0.5, borderColor: theme.colors.border },

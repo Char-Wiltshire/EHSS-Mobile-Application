@@ -1,8 +1,8 @@
-// ============================================================
+﻿// ============================================================
 // app/_layout.js
-// Root layout for Expo Router. Owns all the global providers
-// and the redirect logic (the AuthGate).
-// Replaces App.js + src/navigation/AppNavigator.js.
+// Root layout for Expo Router. Mounts the global providers
+// (SafeArea, Paper, i18n, Auth) and the AuthGate which redirects
+// based on session + role.
 // ============================================================
 
 import React, { useEffect } from 'react';
@@ -12,7 +12,7 @@ import { Provider as PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import 'react-native-gesture-handler';
 
-import { LanguageProvider } from '../src/components/LanguageContext';
+import { LanguageProvider } from '../src/i18n';
 import { AuthProvider, useAuth } from '../src/auth/AuthContext';
 import { AUTH_HOME, homeFor, isValidRole } from '../src/auth/roles';
 
@@ -31,14 +31,14 @@ function AuthGate() {
       return;
     }
 
-    if (!isValidRole(user.role)) {
+    if (!isValidRole(user?.role)) {
       router.replace(AUTH_HOME);
       return;
     }
 
-    const expectedGroup = `(${user.role})`;
+    const expectedGroup = `(${user?.role})`;
     if (group !== expectedGroup) {
-      router.replace(homeFor(user.role));
+      router.replace(homeFor(user?.role));
     }
   }, [user, loading, segments, router]);
 

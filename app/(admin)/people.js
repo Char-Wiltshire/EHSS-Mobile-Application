@@ -1,13 +1,7 @@
+﻿// ============================================================
 // app/(admin)/people.js
-// ============================================================
-// CHANGES:
-//   - Filter tabs: replaced horizontal ScrollView with a compact
-//     2×2 grid layout — label + count badge, tight padding
-//   - Added delete person: trash icon in modal header +
-//     "Remove Person" button at bottom of edit form,
-//     both show a confirmation alert before deleting
-//   - Added 'contractor' type (already in DB schema)
-//   - Contractor uses amber (#E4A000) for visual distinction
+// Admin "People" tab — directory with type filter, search,
+// add/edit modal, and a destructive delete flow.
 // ============================================================
 
 import React, { useEffect, useState } from 'react';
@@ -24,17 +18,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { theme } from '../../src/components/theme';
+import { theme } from '../../src/theme';
 import { api } from '../../src/data/api';
 import { useAuth } from '../../src/auth/AuthContext';
-
-// ── Single source of truth for type colours ───────────────────
-const TYPE_COLORS = {
-  employee:   theme.colors.primary,
-  contractor: '#E4A000',
-  visitor:    theme.colors.green,
-};
-const getTypeColor = (type) => TYPE_COLORS[type] || theme.colors.textMuted;
+import { getInitials } from '../../src/utils/format';
+import { personTypeColor } from '../../src/utils/status';
 
 export default function People() {
   const { user } = useAuth();
@@ -160,13 +148,6 @@ export default function People() {
     }
   };
 
-  // ── Helpers ───────────────────────────────────────────────
-
-  const getInitials = (name) => {
-    if (!name) return '?';
-    return name.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2);
-  };
-
   // ── Filter tab config ─────────────────────────────────────
   const FILTER_TABS = [
     { key: 'all',        label: 'All',         count: people.length },
@@ -287,8 +268,8 @@ export default function People() {
               style={styles.personCard}
               onPress={() => openEditModal(person)}
             >
-              <View style={[styles.avatar, { backgroundColor: getTypeColor(person.type) + '20' }]}>
-                <Text style={[styles.avatarText, { color: getTypeColor(person.type) }]}>
+              <View style={[styles.avatar, { backgroundColor: personTypeColor(person.type) + '20' }]}>
+                <Text style={[styles.avatarText, { color: personTypeColor(person.type) }]}>
                   {getInitials(person.name)}
                 </Text>
               </View>
@@ -302,8 +283,8 @@ export default function People() {
               </View>
 
               <View style={styles.personMeta}>
-                <View style={[styles.typeBadge, { backgroundColor: getTypeColor(person.type) + '20' }]}>
-                  <Text style={[styles.typeText, { color: getTypeColor(person.type) }]}>
+                <View style={[styles.typeBadge, { backgroundColor: personTypeColor(person.type) + '20' }]}>
+                  <Text style={[styles.typeText, { color: personTypeColor(person.type) }]}>
                     {person.type}
                   </Text>
                 </View>
@@ -420,8 +401,8 @@ export default function People() {
                     style={[
                       styles.typeOption,
                       formData.type === t && {
-                        backgroundColor: getTypeColor(t),
-                        borderColor:     getTypeColor(t),
+                        backgroundColor: personTypeColor(t),
+                        borderColor:     personTypeColor(t),
                       },
                     ]}
                     onPress={() => setFormData({ ...formData, type: t })}
@@ -509,7 +490,7 @@ const styles = StyleSheet.create({
   },
   headerSub: {
     fontSize: theme.fontSize.small,
-    color: '#B5D4F4',
+    color: theme.colors.headerSub,
     marginTop: 2,
   },
 

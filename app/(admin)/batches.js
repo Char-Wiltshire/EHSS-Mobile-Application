@@ -1,4 +1,4 @@
-// app/(admin)/batches.js
+﻿// app/(admin)/batches.js
 
 import React, { useEffect, useState } from 'react';
 import {
@@ -13,7 +13,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { theme } from '../../src/components/theme';
+import { theme } from '../../src/theme';
 import { api } from '../../src/data/api';
 import { useAuth } from '../../src/auth/AuthContext';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -84,7 +84,7 @@ export default function Batches() {
           orientationId: formData.orientationId,
           name: formData.name,
           date: formData.date,
-          authorizedBy: user.id,
+          authorizedBy: user?.id,
           attendeeIds: formData.attendeeIds,
         },
         token
@@ -400,7 +400,7 @@ const styles = StyleSheet.create({
   },
   headerSub: {
     fontSize: theme.fontSize.small,
-    color: '#B5D4F4',
+    color: theme.colors.headerSub,
     marginTop: 2,
   },
   body: {
