@@ -1,10 +1,8 @@
 // ============================================================
-// src/screens/visitor/InboxScreen.js
-//
-// CHANGES FROM PREVIOUS VERSION:
-//   - Added pull-to-refresh via RefreshControl.
-//   - Loading overlay suppressed during refresh.
-//   - All other logic and styles preserved exactly.
+// app/(visitor)/inbox.js
+// Visitor "Inbox" tab — derived feed of submission status
+// messages (approved/pending/rejected). Tapping an approved
+// message jumps to the My QR tab.
 // ============================================================
 
 import React, { useEffect, useState, useCallback } from 'react';
@@ -19,25 +17,33 @@ import {
   RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { theme } from '../../components/theme';
-import { api } from '../../data/api';
+import { theme } from '../../src/components/theme';
+import { api } from '../../src/data/api';
+import { useAuth } from '../../src/auth/AuthContext';
 
-export default function InboxScreen({ route }) {
-  const user       = route.params?.user;
-  const navigation = useNavigation();
+export default function InboxScreen() {
+  const { user } = useAuth();
+  const router = useRouter();
 
   const [messages,        setMessages]        = useState([]);
   const [loading,         setLoading]         = useState(true);
   const [refreshing,      setRefreshing]      = useState(false);
   const [selectedMessage, setSelectedMessage] = useState(null);
 
+  const personId = user?.person_id;
+  const token    = user?.token;
+
   const fetchMessages = useCallback(async ({ silent = false } = {}) => {
+    if (!personId) {
+      setLoading(false);
+      return;
+    }
     if (!silent) setLoading(true);
     try {
-      const submissions = await api.getSubmissions(user.token);
-      const mySubmissions = submissions.filter((s) => s.person_id === user.person_id);
+      const submissions = await api.getSubmissions(token);
+      const mySubmissions = submissions.filter((s) => s.person_id === personId);
       const generatedMessages = mySubmissions.map((submission) => ({
         id:          submission.id,
         type:        submission.status,
@@ -56,7 +62,7 @@ export default function InboxScreen({ route }) {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [user.token, user.person_id]);
+  }, [personId, token]);
 
   useEffect(() => { fetchMessages(); }, [fetchMessages]);
 
@@ -67,9 +73,9 @@ export default function InboxScreen({ route }) {
 
   const getMessageTitle = (status) => {
     switch (status) {
-      case 'approved': return '✅ Orientation Approved!';
-      case 'pending':  return '⏳ Submission Under Review';
-      case 'rejected': return '⚠️ Submission Needs Revision';
+      case 'approved': return 'Orientation Approved';
+      case 'pending':  return 'Submission Under Review';
+      case 'rejected': return 'Submission Needs Revision';
       default:         return 'New Message';
     }
   };
@@ -108,7 +114,7 @@ export default function InboxScreen({ route }) {
 
   const handleViewQR = () => {
     closeMessage();
-    navigation.navigate('My QR');
+    router.push('/(visitor)/');
   };
 
   const unreadCount = messages.filter((m) => !m.read).length;

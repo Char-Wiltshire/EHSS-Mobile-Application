@@ -10,6 +10,7 @@ import React from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { Redirect } from 'expo-router';
 import { useAuth } from '../src/auth/AuthContext';
+import { AUTH_HOME, homeFor, isValidRole } from '../src/auth/roles';
 
 export default function Index() {
   const { user, loading } = useAuth();
@@ -22,6 +23,8 @@ export default function Index() {
     );
   }
 
-  if (!user) return <Redirect href="/(auth)/login" />;
-  return <Redirect href={`/(${user.role})`} />;
+  if (!user || !isValidRole(user.role)) {
+    return <Redirect href={AUTH_HOME} />;
+  }
+  return <Redirect href={homeFor(user.role)} />;
 }

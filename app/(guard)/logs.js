@@ -1,10 +1,8 @@
 // ============================================================
-// src/screens/guard/GuardLogsScreen.js
-//
-// CHANGES FROM PREVIOUS VERSION:
-//   - Added pull-to-refresh via RefreshControl.
-//   - Loading overlay suppressed during refresh.
-//   - All other logic and styles preserved exactly.
+// app/(guard)/logs.js
+// Guard "Logs" tab — entry log history with filters, search,
+// pull-to-refresh, and a "mine" view showing entries logged by
+// the current guard.
 // ============================================================
 
 import React, { useState, useEffect, useCallback } from 'react';
@@ -21,8 +19,9 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { theme } from '../../components/theme';
-import { api } from '../../data/api';
+import { theme } from '../../src/components/theme';
+import { api } from '../../src/data/api';
+import { useAuth } from '../../src/auth/AuthContext';
 
 const FILTER_TABS = [
   { key: 'all',        label: 'All' },
@@ -32,9 +31,9 @@ const FILTER_TABS = [
   { key: 'denied',     label: 'Denied' },
 ];
 
-export default function GuardLogsScreen({ route }) {
-  const user  = route.params?.user;
-  const token = route.params?.token;
+export default function GuardLogsScreen() {
+  const { user } = useAuth();
+  const token = user?.token;
 
   const [logs,           setLogs]           = useState([]);
   const [filteredLogs,   setFilteredLogs]   = useState([]);
@@ -59,16 +58,9 @@ export default function GuardLogsScreen({ route }) {
 
   useEffect(() => { fetchLogs(); }, [fetchLogs]);
 
-  useEffect(() => { applyFilter(); }, [selectedFilter, searchQuery, logs]);
-
-  const handleRefresh = useCallback(() => {
-    setRefreshing(true);
-    fetchLogs({ silent: true });
-  }, [fetchLogs]);
-
-  const applyFilter = () => {
+  useEffect(() => {
     let filtered = [...logs];
-    const today  = new Date().toDateString();
+    const today = new Date().toDateString();
 
     switch (selectedFilter) {
       case 'mine':
@@ -100,7 +92,12 @@ export default function GuardLogsScreen({ route }) {
     }
 
     setFilteredLogs(filtered);
-  };
+  }, [selectedFilter, searchQuery, logs, user?.id]);
+
+  const handleRefresh = useCallback(() => {
+    setRefreshing(true);
+    fetchLogs({ silent: true });
+  }, [fetchLogs]);
 
   const today           = new Date().toDateString();
   const todayLogs       = logs.filter((l) => new Date(l.timestamp).toDateString() === today);
@@ -137,7 +134,6 @@ export default function GuardLogsScreen({ route }) {
         <Text style={styles.headerSub}>{allTotal} Total · {myTotal} by me</Text>
       </View>
 
-      {/* Stat Cards */}
       <View style={styles.statsContainer}>
         <View style={styles.statsRow}>
           <View style={[styles.statCard, { borderLeftColor: theme.colors.green }]}>
@@ -158,7 +154,6 @@ export default function GuardLogsScreen({ route }) {
         </View>
       </View>
 
-      {/* Search Bar */}
       <View style={styles.searchContainer}>
         <Ionicons name="search" size={18} color={theme.colors.textMuted} />
         <TextInput
@@ -175,7 +170,6 @@ export default function GuardLogsScreen({ route }) {
         )}
       </View>
 
-      {/* Filter Tabs */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -195,7 +189,6 @@ export default function GuardLogsScreen({ route }) {
         ))}
       </ScrollView>
 
-      {/* Log List */}
       <ScrollView
         style={styles.body}
         showsVerticalScrollIndicator={false}

@@ -15,7 +15,6 @@ import {
   Text,
   ScrollView,
   StyleSheet,
-  SafeAreaView,
   TouchableOpacity,
   TextInput,
   ActivityIndicator,
@@ -26,6 +25,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../../src/components/theme';
 import { api } from '../../src/data/api';
 import { useAuth } from '../../src/auth/AuthContext';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
 
 export default function Logs() {
   const { user } = useAuth();

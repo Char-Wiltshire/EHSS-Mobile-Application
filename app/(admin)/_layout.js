@@ -24,6 +24,7 @@ const icon = (name) => ({ color, size, focused }) => (
 export default function AdminLayout() {
   return (
     <Tabs
+      initialRouteName="dashboard"
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: theme.colors.primary,

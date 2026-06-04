@@ -1,10 +1,8 @@
 // ============================================================
-// src/screens/shared/LoginScreen.js
-// CHANGES:
-//   - Added Remember Me (saves email + password to AsyncStorage)
-//   - Added show/hide password toggle
-//   - Added icons inside input fields
-//   - Removed hardcoded demo account hints (security)
+// app/(auth)/login.js
+// Email + password sign-in. Successful login hands the session
+// to AuthContext via setSession(); AuthGate handles the redirect
+// into the correct role group.
 // ============================================================
 
 import React, { useState, useEffect } from 'react';

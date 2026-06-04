@@ -1,12 +1,8 @@
 // ============================================================
-// src/screens/visitor/CalendarScreen.js
-//
-// CHANGES FROM PREVIOUS VERSION:
-//   - Added pull-to-refresh via RefreshControl.
-//   - fetchEvents accepts { silent } to suppress the loading
-//     overlay during pull-to-refresh.
-//   - Loading overlay guard: loading && !refreshing.
-//   - All other logic and styles preserved exactly.
+// app/(visitor)/calendar.js
+// Visitor "Calendar" tab — unified timeline of orientation
+// submissions, entry logs, and visit requests. Includes a FAB
+// for creating a new visit request and cancel for pending ones.
 // ============================================================
 
 import React, { useEffect, useState, useCallback } from 'react';
@@ -24,10 +20,10 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { theme } from '../../components/theme';
-import { api } from '../../data/api';
+import { theme } from '../../src/components/theme';
+import { api } from '../../src/data/api';
+import { useAuth } from '../../src/auth/AuthContext';
 
-// ── Visit request status config ───────────────────────────────
 const VISIT_STATUS = {
   pending: {
     color: '#E4A000',
@@ -46,8 +42,6 @@ const VISIT_STATUS = {
   },
 };
 
-// ── Helpers ───────────────────────────────────────────────────
-
 const todayISO = () => {
   const d   = new Date();
   const pad = (n) => String(n).padStart(2, '0');
@@ -61,8 +55,8 @@ const isValidFutureDate = (dateStr) => {
   return picked >= today;
 };
 
-export default function CalendarScreen({ route }) {
-  const user = route.params?.user;
+export default function CalendarScreen() {
+  const { user } = useAuth();
 
   const [events,         setEvents]         = useState([]);
   const [visitRequests,  setVisitRequests]  = useState([]);
@@ -70,27 +64,30 @@ export default function CalendarScreen({ route }) {
   const [refreshing,     setRefreshing]     = useState(false);
   const [selectedFilter, setSelectedFilter] = useState('all');
 
-  // Visit request modal state
   const [modalVisible, setModalVisible] = useState(false);
   const [visitDate,    setVisitDate]    = useState(todayISO());
   const [visitPurpose, setVisitPurpose] = useState('');
   const [submitting,   setSubmitting]   = useState(false);
 
-  // ── Data fetch ────────────────────────────────────────────
+  const personId = user?.person_id;
+  const token    = user?.token;
 
   const fetchEvents = useCallback(async ({ silent = false } = {}) => {
+    if (!personId) {
+      setLoading(false);
+      return;
+    }
     if (!silent) setLoading(true);
     try {
       const [submissions, entryLogs, myVisits] = await Promise.all([
-        api.getSubmissions(user.token),
-        api.getEntryLogs(user.token),
-        api.getMyVisitRequests(user.person_id, user.token),
+        api.getSubmissions(token),
+        api.getEntryLogs(token),
+        api.getMyVisitRequests(personId, token),
       ]);
 
-      const mySubmissions = submissions.filter((s) => s.person_id === user.person_id);
-      const myEntryLogs   = entryLogs.filter((log) => log.person_id === user.person_id);
+      const mySubmissions = submissions.filter((s) => s.person_id === personId);
+      const myEntryLogs   = entryLogs.filter((log) => log.person_id === personId);
 
-      // Orientation submission events
       const submissionEvents = mySubmissions.map((sub) => ({
         id:          `sub-${sub.id}`,
         type:        'orientation',
@@ -103,7 +100,6 @@ export default function CalendarScreen({ route }) {
         sourceId:    sub.id,
       }));
 
-      // Entry log events
       const entryEvents = myEntryLogs.map((log) => ({
         id:          `log-${log.id}`,
         type:        'entry',
@@ -116,7 +112,6 @@ export default function CalendarScreen({ route }) {
         sourceId:    log.id,
       }));
 
-      // Visit request events
       const visitEvents = myVisits.map((req) => ({
         id:          `visit-${req.id}`,
         type:        'visit',
@@ -142,7 +137,7 @@ export default function CalendarScreen({ route }) {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [user.token, user.person_id]);
+  }, [personId, token]);
 
   useEffect(() => { fetchEvents(); }, [fetchEvents]);
 
@@ -150,8 +145,6 @@ export default function CalendarScreen({ route }) {
     setRefreshing(true);
     fetchEvents({ silent: true });
   }, [fetchEvents]);
-
-  // ── Visit request submit ──────────────────────────────────
 
   const openVisitModal = () => {
     setVisitDate(todayISO());
@@ -171,11 +164,11 @@ export default function CalendarScreen({ route }) {
     try {
       await api.createVisitRequest(
         {
-          personId:  user.person_id,
-          visitDate: visitDate,
-          purpose:   visitPurpose.trim() || null,
+          personId,
+          visitDate,
+          purpose: visitPurpose.trim() || null,
         },
-        user.token
+        token
       );
       setModalVisible(false);
       Alert.alert(
@@ -191,8 +184,6 @@ export default function CalendarScreen({ route }) {
     }
   };
 
-  // ── Delete pending visit request ──────────────────────────
-
   const handleDeleteVisit = (event) => {
     Alert.alert(
       'Cancel Visit Request',
@@ -204,7 +195,7 @@ export default function CalendarScreen({ route }) {
           style: 'destructive',
           onPress: async () => {
             try {
-              await api.deleteVisitRequest(event.sourceId, user.token);
+              await api.deleteVisitRequest(event.sourceId, token);
               fetchEvents({ silent: true });
             } catch (error) {
               console.error('CalendarScreen: error deleting visit', error);
@@ -216,13 +207,11 @@ export default function CalendarScreen({ route }) {
     );
   };
 
-  // ── Helpers ───────────────────────────────────────────────
-
   const getSubmissionDescription = (submission) => {
     switch (submission.status) {
-      case 'approved': return 'Orientation completed and approved ✅';
-      case 'pending':  return 'Waiting for admin review ⏳';
-      case 'rejected': return 'Needs revision ⚠️';
+      case 'approved': return 'Orientation completed and approved';
+      case 'pending':  return 'Waiting for admin review';
+      case 'rejected': return 'Needs revision';
       default:         return 'Orientation assigned';
     }
   };
@@ -283,8 +272,6 @@ export default function CalendarScreen({ route }) {
 
   const pendingVisits = visitRequests.filter((r) => r.status === 'pending').length;
 
-  // ── Loading (initial only) ────────────────────────────────
-
   if (loading && !refreshing) {
     return (
       <SafeAreaView style={styles.safe}>
@@ -306,7 +293,6 @@ export default function CalendarScreen({ route }) {
         <Text style={styles.headerSub}>{events.length} Events</Text>
       </View>
 
-      {/* Filter Tabs */}
       <View style={styles.filterContainer}>
         {[
           { key: 'all',       label: 'All' },
@@ -403,12 +389,10 @@ export default function CalendarScreen({ route }) {
         <View style={{ height: theme.spacing.xl }} />
       </ScrollView>
 
-      {/* FAB */}
       <TouchableOpacity style={styles.fab} onPress={openVisitModal}>
         <Ionicons name="add" size={28} color={theme.colors.white} />
       </TouchableOpacity>
 
-      {/* Visit Request Modal */}
       <Modal
         visible={modalVisible}
         animationType="slide"

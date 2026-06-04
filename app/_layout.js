@@ -14,6 +14,7 @@ import 'react-native-gesture-handler';
 
 import { LanguageProvider } from '../src/components/LanguageContext';
 import { AuthProvider, useAuth } from '../src/auth/AuthContext';
+import { AUTH_HOME, homeFor, isValidRole } from '../src/auth/roles';
 
 function AuthGate() {
   const { user, loading } = useAuth();
@@ -26,13 +27,18 @@ function AuthGate() {
     const group = segments[0]; // '(auth)' | '(admin)' | '(guard)' | '(visitor)' | undefined
 
     if (!user) {
-      if (group !== '(auth)') router.replace('/(auth)/login');
+      if (group !== '(auth)') router.replace(AUTH_HOME);
+      return;
+    }
+
+    if (!isValidRole(user.role)) {
+      router.replace(AUTH_HOME);
       return;
     }
 
     const expectedGroup = `(${user.role})`;
     if (group !== expectedGroup) {
-      router.replace(`/(${user.role})`);
+      router.replace(homeFor(user.role));
     }
   }, [user, loading, segments, router]);
 

@@ -1,8 +1,8 @@
 // ============================================================
 // app/(guard)/_layout.js
-// Stub tabs for the guard role. Real screens will land in a
-// follow-up spec; for now we ship a "Coming Soon" placeholder
-// so guard users can log in/out without the app crashing.
+// Bottom tab navigator for guard users:
+//   index (Scan) | Search | Logs | Account
+// Replaces src/navigation/GuardNavigator.js.
 // ============================================================
 
 import React from 'react';
@@ -21,6 +21,7 @@ const icon = (name) => ({ color, size, focused }) => (
 export default function GuardLayout() {
   return (
     <Tabs
+      initialRouteName="index"
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: theme.colors.primary,
@@ -30,9 +31,15 @@ export default function GuardLayout() {
           borderTopWidth: 0.5,
           borderTopColor: theme.colors.border,
         },
+        tabBarLabelStyle: {
+          fontSize: 10,
+          fontWeight: '600',
+        },
       }}
     >
-      <Tabs.Screen name="index"   options={{ title: 'Home',    tabBarIcon: icon('home') }} />
+      <Tabs.Screen name="index"   options={{ title: 'Scan',    tabBarIcon: icon('scan') }} />
+      <Tabs.Screen name="search"  options={{ title: 'Search',  tabBarIcon: icon('search') }} />
+      <Tabs.Screen name="logs"    options={{ title: 'Logs',    tabBarIcon: icon('list') }} />
       <Tabs.Screen name="account" options={{ title: 'Account', tabBarIcon: icon('settings') }} />
     </Tabs>
   );

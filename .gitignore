@@ -36,6 +36,9 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
+CLAUDE.md
+docs
+
 # generated native folders
 /ios
 /android

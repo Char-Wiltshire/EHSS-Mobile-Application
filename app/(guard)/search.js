@@ -1,15 +1,8 @@
 // ============================================================
-// src/screens/guard/SearchScreen.js
-//
-// CHANGES FROM PREVIOUS VERSION:
-//   - Replaced client-side filter() with server-side paginated
-//     query via api.getPeoplePaginated()
-//   - Shows all people on load (no search required first)
-//   - Added debounced search (300ms) to avoid a round-trip on
-//     every keystroke
-//   - Uses FlatList + onEndReached for seamless infinite scroll
-//   - "Load more" footer indicator while fetching next page
-//   - Person detail modal unchanged — clearance logic preserved
+// app/(guard)/search.js
+// Guard "Search" tab — server-side paginated people search with
+// a person-detail modal that surfaces clearance status and lets
+// the guard issue a manual entry override.
 // ============================================================
 
 import React, { useEffect, useState, useCallback, useRef } from 'react';
@@ -27,10 +20,10 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { theme } from '../../components/theme';
-import { api, PEOPLE_PAGE_SIZE } from '../../data/api';
+import { theme } from '../../src/components/theme';
+import { api } from '../../src/data/api';
+import { useAuth } from '../../src/auth/AuthContext';
 
-// ── Single source of truth for type colours ───────────────────
 const TYPE_COLORS = {
   employee:   theme.colors.primary,
   contractor: '#E4A000',
@@ -38,38 +31,51 @@ const TYPE_COLORS = {
 };
 const getTypeColor = (type) => TYPE_COLORS[type] || theme.colors.textMuted;
 
-export default function SearchScreen({ route }) {
-  const user  = route.params?.user;
-  const token = route.params?.token;
+export default function SearchScreen() {
+  const { user } = useAuth();
+  const token = user?.token;
 
-  // ── People list state ─────────────────────────────────────
   const [people,         setPeople]         = useState([]);
   const [searchQuery,    setSearchQuery]    = useState('');
-  const [loading,        setLoading]        = useState(true);   // initial load
-  const [loadingMore,    setLoadingMore]    = useState(false);  // pagination
+  const [loading,        setLoading]        = useState(true);
+  const [loadingMore,    setLoadingMore]    = useState(false);
   const [currentPage,    setCurrentPage]    = useState(0);
   const [hasMore,        setHasMore]        = useState(true);
   const [total,          setTotal]          = useState(0);
 
-  // ── Detail modal state ────────────────────────────────────
   const [selectedPerson,     setSelectedPerson]     = useState(null);
   const [personSubmissions,  setPersonSubmissions]  = useState([]);
   const [detailModalVisible, setDetailModalVisible] = useState(false);
   const [detailLoading,      setDetailLoading]      = useState(false);
 
-  // ── Debounce ref ──────────────────────────────────────────
-  // We store the debounce timer so we can cancel it when the
-  // user types again before the 300ms window closes.
   const debounceRef = useRef(null);
 
-  // ── Initial load ──────────────────────────────────────────
+  const loadPage = useCallback(async ({ query, page, reset }) => {
+    if (reset) {
+      setLoading(true);
+    } else {
+      setLoadingMore(true);
+    }
+
+    try {
+      const result = await api.getPeoplePaginated({ query, page, token });
+      setPeople((prev) => reset ? result.data : [...prev, ...result.data]);
+      setHasMore(result.hasMore);
+      setTotal(result.total);
+      setCurrentPage(page);
+    } catch (error) {
+      console.error('SearchScreen: loadPage error', error);
+      Alert.alert('Error', 'Could not load people');
+    } finally {
+      setLoading(false);
+      setLoadingMore(false);
+    }
+  }, [token]);
+
   useEffect(() => {
     loadPage({ query: '', page: 0, reset: true });
-  }, []);
+  }, [loadPage]);
 
-  // ── Debounced search ──────────────────────────────────────
-  // Called every time the search input changes.
-  // Waits 300ms after the user stops typing before firing.
   const handleSearchChange = (text) => {
     setSearchQuery(text);
     if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -84,42 +90,11 @@ export default function SearchScreen({ route }) {
     loadPage({ query: '', page: 0, reset: true });
   };
 
-  // ── Core fetch function ───────────────────────────────────
-  /**
-   * @param {{ query: string, page: number, reset: boolean }} opts
-   *   reset=true  → replace the list (new search or first load)
-   *   reset=false → append to the list (next page)
-   */
-  const loadPage = useCallback(async ({ query, page, reset }) => {
-    if (reset) {
-      setLoading(true);
-    } else {
-      setLoadingMore(true);
-    }
-
-    try {
-      const result = await api.getPeoplePaginated({ query, page, token });
-
-      setPeople((prev) => reset ? result.data : [...prev, ...result.data]);
-      setHasMore(result.hasMore);
-      setTotal(result.total);
-      setCurrentPage(page);
-    } catch (error) {
-      console.error('SearchScreen: loadPage error', error);
-      Alert.alert('Error', 'Could not load people');
-    } finally {
-      setLoading(false);
-      setLoadingMore(false);
-    }
-  }, [token]);
-
-  // ── Infinite scroll trigger ───────────────────────────────
   const handleEndReached = () => {
     if (!hasMore || loadingMore || loading) return;
     loadPage({ query: searchQuery, page: currentPage + 1, reset: false });
   };
 
-  // ── Detail modal ──────────────────────────────────────────
   const viewPersonDetails = async (person) => {
     setSelectedPerson(person);
     setDetailLoading(true);
@@ -151,7 +126,7 @@ export default function SearchScreen({ route }) {
                 {
                   personId: selectedPerson.id,
                   batchId:  null,
-                  guardId:  user.id,
+                  guardId:  user?.id,
                   result:   'authorized',
                   notes:    'Manual entry by guard',
                 },
@@ -169,7 +144,6 @@ export default function SearchScreen({ route }) {
     );
   };
 
-  // ── Derived clearance status ──────────────────────────────
   const hasApprovedSubmission = personSubmissions.some((s) => s.status === 'approved');
   const pendingCount          = personSubmissions.filter((s) => s.status === 'pending').length;
 
@@ -187,7 +161,6 @@ export default function SearchScreen({ route }) {
     }
   };
 
-  // ── Render helpers ────────────────────────────────────────
   const renderPerson = ({ item: person }) => (
     <TouchableOpacity
       style={styles.personCard}
@@ -246,7 +219,6 @@ export default function SearchScreen({ route }) {
     );
   };
 
-  // ── Main render ───────────────────────────────────────────
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.header}>
@@ -256,7 +228,6 @@ export default function SearchScreen({ route }) {
         </Text>
       </View>
 
-      {/* Search Bar */}
       <View style={styles.searchContainer}>
         <Ionicons name="search" size={20} color={theme.colors.textMuted} />
         <TextInput
@@ -265,7 +236,6 @@ export default function SearchScreen({ route }) {
           placeholderTextColor={theme.colors.textMuted}
           value={searchQuery}
           onChangeText={handleSearchChange}
-          autoFocus
           returnKeyType="search"
         />
         {searchQuery.length > 0 && (
@@ -295,7 +265,6 @@ export default function SearchScreen({ route }) {
         />
       )}
 
-      {/* ── Person Detail Modal ───────────────────────────── */}
       <Modal
         visible={detailModalVisible}
         animationType="slide"
@@ -313,7 +282,6 @@ export default function SearchScreen({ route }) {
           <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
             {selectedPerson && (
               <>
-                {/* Clearance Status Banner */}
                 {detailLoading ? (
                   <View style={styles.statusBannerLoading}>
                     <ActivityIndicator size="small" color={theme.colors.primary} />
@@ -350,7 +318,6 @@ export default function SearchScreen({ route }) {
                   </View>
                 )}
 
-                {/* Person Info Card */}
                 <View style={styles.personDetailCard}>
                   <View style={[styles.avatarLarge, { backgroundColor: getTypeColor(selectedPerson.type) + '20' }]}>
                     <Text style={[styles.avatarLargeText, { color: getTypeColor(selectedPerson.type) }]}>
@@ -365,7 +332,6 @@ export default function SearchScreen({ route }) {
                   </View>
                 </View>
 
-                {/* Contact Info */}
                 <View style={styles.infoSection}>
                   <Text style={styles.sectionTitle}>Contact Information</Text>
                   <View style={styles.infoRow}>
@@ -392,7 +358,6 @@ export default function SearchScreen({ route }) {
                   )}
                 </View>
 
-                {/* Orientations */}
                 <View style={styles.infoSection}>
                   <Text style={styles.sectionTitle}>
                     Orientations ({personSubmissions.length})
@@ -434,7 +399,6 @@ export default function SearchScreen({ route }) {
                   )}
                 </View>
 
-                {/* Manual Entry */}
                 {!detailLoading && (
                   <View style={styles.manualEntrySection}>
                     <View style={styles.manualEntryInfo}>
@@ -610,8 +574,6 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSize.small,
     color: theme.colors.textMuted,
   },
-
-  // ── Modal ────────────────────────────────────────────────
   modalSafe: {
     flex: 1,
     backgroundColor: theme.colors.background,

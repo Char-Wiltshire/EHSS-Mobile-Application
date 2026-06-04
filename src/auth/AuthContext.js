@@ -11,11 +11,10 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api } from '../data/api';
+import { isValidRole } from './roles';
 
 const AuthContext = createContext(null);
 const SESSION_KEY = 'ehss_session';
-
-const VALID_ROLES = ['admin', 'guard', 'visitor'];
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -29,7 +28,7 @@ export function AuthProvider({ children }) {
         if (raw) {
           const parsed = JSON.parse(raw);
           // Guard against a stale session with an unknown role.
-          if (parsed && VALID_ROLES.includes(parsed.role)) {
+          if (parsed && isValidRole(parsed.role)) {
             setUser(parsed);
           } else {
             await AsyncStorage.removeItem(SESSION_KEY);

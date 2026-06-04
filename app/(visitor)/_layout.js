@@ -1,8 +1,8 @@
 // ============================================================
 // app/(visitor)/_layout.js
-// Stub tabs for the visitor role. Real screens will land in a
-// follow-up spec; for now we ship a "Coming Soon" placeholder
-// so visitor users can log in/out without the app crashing.
+// Bottom tab navigator for visitor users:
+//   index (My QR) | Programs | Calendar | Inbox | Account
+// Replaces src/navigation/VisitorNavigator.js.
 // ============================================================
 
 import React from 'react';
@@ -21,6 +21,7 @@ const icon = (name) => ({ color, size, focused }) => (
 export default function VisitorLayout() {
   return (
     <Tabs
+      initialRouteName="index"
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: theme.colors.primary,
@@ -30,10 +31,17 @@ export default function VisitorLayout() {
           borderTopWidth: 0.5,
           borderTopColor: theme.colors.border,
         },
+        tabBarLabelStyle: {
+          fontSize: 10,
+          fontWeight: '600',
+        },
       }}
     >
-      <Tabs.Screen name="index"   options={{ title: 'Home',    tabBarIcon: icon('home') }} />
-      <Tabs.Screen name="account" options={{ title: 'Account', tabBarIcon: icon('settings') }} />
+      <Tabs.Screen name="index"    options={{ title: 'My QR',    tabBarIcon: icon('qr-code') }} />
+      <Tabs.Screen name="programs" options={{ title: 'Programs', tabBarIcon: icon('school') }} />
+      <Tabs.Screen name="calendar" options={{ title: 'Calendar', tabBarIcon: icon('calendar') }} />
+      <Tabs.Screen name="inbox"    options={{ title: 'Inbox',    tabBarIcon: icon('mail') }} />
+      <Tabs.Screen name="account"  options={{ title: 'Account',  tabBarIcon: icon('settings') }} />
     </Tabs>
   );
 }
