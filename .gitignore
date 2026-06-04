@@ -31,10 +31,15 @@ yarn-error.*
 *.pem
 
 # local env files
+.env
+.env.local
 .env*.local
 
 # typescript
 *.tsbuildinfo
+
+CLAUDE.md
+docs
 
 # generated native folders
 /ios
